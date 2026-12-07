@@ -20,8 +20,9 @@ The responses to this survey are then mapped to a preference profile. The wildca
 The Planner reads 
 - the start and end of the route and maps to coordinates. This mimics the architecture from my first project: Pelias is good at returning coordinates for landmarks and points of interest, where Geoclient is NYC's geocoder for street adresses and intersections. The best match of the two is kept in `places.py` and then Valhalla for routing and directions. Stops are passed to Valhalla as waypoints.
 - Citi Bike GBPS for the nearest dock with bikes avalable within a 500m walking buffer
-- USGS 10m DEM, bridge elevation artifacts smoothed with OSM data
+- USGS 10m DEM, bridge elevation artifacts smoothed with LiDAR data
 - NYC DOT bike lane network with directions, OSM backup
+- parks and trees data (see `scenery.py`) 
 
 The planning agent proposes routes, while a critic agent scores each route against the user's preference profile to ensure that grade limits, detour ratio for waypoints, protected bike path percentage, etc. are all enforced. 'CriticVerdict` is passed back to the planner with a max of 3 rounds. 
 
