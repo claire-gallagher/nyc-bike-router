@@ -74,3 +74,23 @@ def test_resolve_stops_at_first_source_and_caches(sources, monkeypatch):
     places.resolve("Riverside Dr & W 96 St")
     places.resolve("Riverside Dr & W 96 St")
     assert calls == ["geoclient"]  # Pelias never asked; second lookup came from the cache
+
+
+BOROUGH = {"label": "Manhattan, NY, USA", "name": "Manhattan", "lat": 40.777, "lng": -73.9676, "layer": "borough"}
+HOOD = {"label": "Chelsea, Manhattan, NY, USA", "name": "Chelsea", "lat": 40.746, "lng": -74.001, "layer": "neighbourhood"}
+
+
+def test_a_borough_center_is_never_a_place(sources):
+    # Pelias answered "Union Square, Manhattan" with the center of Manhattan, which is in Central Park.
+    sources["pelias"] = [BOROUGH]
+    with pytest.raises(stadia.MapsError, match="find_place"):
+        places.resolve("Union Square, Manhattan")
+    assert places.find_places("Union Square, Manhattan") == []
+
+
+def test_a_neighborhood_is_offered_labeled_but_not_picked_silently(sources):
+    sources["pelias"] = [HOOD]
+    with pytest.raises(stadia.MapsError):
+        places.resolve("Chelsea")
+    [c] = places.find_places("Chelsea")
+    assert "center point" in c["note"]

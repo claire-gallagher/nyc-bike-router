@@ -18,6 +18,12 @@ LATLNG = re.compile(r"^\s*(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)\s*$")
 # to region NY in stadia.py. TODO: test against the borough boundaries instead.
 SERVICE_AREA = {"min_lng": -74.27, "min_lat": 40.49, "max_lng": -73.68, "max_lat": 40.92}
 
+# Pelias layers that are whole areas. Their point is just the area's center ("Union Square, Manhattan"
+# once resolved to the middle of Manhattan, in Central Park), so they are never used as a place.
+# A neighbourhood is allowed only when the model picks it from find_place, where it is labeled.
+COARSE = {"country", "macroregion", "region", "macrocounty", "county", "localadmin", "locality", "borough", "macrohood"}
+AREA = {"neighbourhood"}
+
 # Trailing parts that only say "New York". Pelias matches worse with them, so they're dropped.
 CITY_PARTS = {"new york", "new york city", "nyc", "ny", "usa", "us"}
 
@@ -59,7 +65,10 @@ def find_places(query: str, limit: int = 5) -> list[dict]:
     landmarks, venues, and streets.
     """
     text = clean_query(query)
-    candidates = _geoclient(text) + _pelias(text, limit)
+    candidates = _geoclient(text) + [c for c in _pelias(text, limit) if c["type"] not in COARSE]
+    for c in candidates:
+        if c["type"] in AREA:
+            c["note"] = "a whole neighborhood: this is its center point, not a specific place"
     return [c for c in candidates if in_service_area(c["lat"], c["lng"])][:limit]
 
 
@@ -70,7 +79,8 @@ def _first_hit(text: str) -> tuple | None:
     Cached: the agent often re-plans with the same start and end.
     """
     for source in (_geoclient, lambda t: _pelias(t, 1)):
-        hits = [c for c in source(text) if in_service_area(c["lat"], c["lng"])]
+        hits = [c for c in source(text) if in_service_area(c["lat"], c["lng"])
+                and c.get("type") not in COARSE | AREA]
         if hits:
             return hits[0]["name"], hits[0]["lat"], hits[0]["lng"]
     return None
