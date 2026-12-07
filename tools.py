@@ -8,17 +8,23 @@ compact summaries. The frontend fetches geometry from GET /routes/{route_id}.
 """
 
 import json
+from contextvars import ContextVar
 import threading
 import uuid
 from collections import OrderedDict
 
 import bike_lanes
 import bridges
+import citibike
 import grade
 import osm_lanes
 import places
 import stadia
 from stadia import MapsError
+
+# The rider's survey profile for the request being served (set by app.py), or None. Tools fall back
+# to it for anything the model leaves out, so the survey is enforced even if the model forgets it.
+PROFILE: ContextVar = ContextVar("rider_profile", default=None)
 
 ROUTES: OrderedDict[str, dict] = OrderedDict()  # route_id -> everything about one planned route
 MAX_ROUTES = 300  # in memory only; oldest dropped first
@@ -76,8 +82,9 @@ def plan_bike_route(
     origin: str,
     destination: str,
     waypoints: list[str] | None = None,
-    max_uphill_pct: float = 5,
+    max_uphill_pct: float | None = None,
     avoid: list[str] | None = None,
+    use_bike_share: bool | None = None,
 ) -> str:
     """Plan bike routes between places and check every stretch's grade and bike-lane coverage.
 
@@ -91,25 +98,43 @@ def plan_bike_route(
     Args:
         origin: Where the ride starts: an address with house number ("2 Broadway"), an intersection
             ("Riverside Dr & W 96 St"), a landmark's official name ("The Battery"), or "lat,lng" from
-            find_place (or, later, a Citi Bike dock).
+            find_place.
         destination: Where the ride ends, in the same forms as origin.
         waypoints: Places to pass through in order, in the same forms. Use these to steer around a
             hill or onto a protected lane.
-        max_uphill_pct: Steepest climb the rider accepts, in percent (from the rider profile).
+        max_uphill_pct: Steepest climb the rider accepts, in percent. Leave it out to use the rider's
+            survey profile; pass it only when the rider asks for something different in the chat.
         avoid: Corridor names the rider wants to stay off, as NYC DOT names them, e.g.
             ["Hudson River Greenway"]. Each route reports how many miles it still uses them; steer
             off with waypoints on a parallel street.
+        use_bike_share: True when the rider is taking a Citi Bike. Leave it out to use the survey. The rider
+            picks up a bike near the start in the Citi Bike app, so the ride starts at origin; it
+            ends at a dock near the destination with open slots, then a walking leg. bike_share
+            reports that dock, backups, and live counts.
     """
     waypoints, avoid = waypoints or [], avoid or []
+    profile = PROFILE.get()
+    if max_uphill_pct is None:
+        max_uphill_pct = profile.max_uphill_pct if profile else DEFAULT_MAX_UPHILL_PCT
+    if use_bike_share is None:
+        use_bike_share = profile.use_bike_share if profile else False
+    costing = profile.costing() if profile else {"use_hills": 0.0 if max_uphill_pct <= 5 else 0.3}
     try:
         stops = [places.resolve(p) for p in (origin, *waypoints, destination)]
     except MapsError as e:
         return _error(str(e))
 
+    ride_stops, walks, docks, share_info = stops, [], [], None
+    if use_bike_share:
+        legs = _end_dock_leg(stops[-1])
+        if isinstance(legs, str):
+            return _error(legs)
+        end_dock, walks, share_info = legs
+        ride_stops, docks = [*stops[:-1], end_dock], [end_dock]
+
     lanes = bike_lanes.load()
     try:
-        routes = stadia.compute_bike_routes(
-            stops, use_hills=0.0 if max_uphill_pct <= 5 else 0.3, alternates=0 if waypoints else 2)
+        routes = stadia.compute_bike_routes(ride_stops, **costing, alternates=0 if waypoints else 2)
     except MapsError as e:
         return _error(str(e))
     if not routes:
@@ -130,7 +155,7 @@ def plan_bike_route(
         on_avoided = lanes.miles_on(avoid, a.points, a.dist_m) if (lanes and avoid) else 0.0
 
         route_id = _store({
-            "route": r, "analysis": a, "tiers": tiers, "stops": stops,
+            "route": r, "analysis": a, "tiers": tiers, "stops": stops, "walks": walks, "docks": docks,
             "limits": {"max_uphill_pct": max_uphill_pct},
         })
         summary = {
@@ -138,6 +163,8 @@ def plan_bike_route(
             "description": r["description"],
             "miles": _miles(r["distance_m"]),
             "minutes": round(r["duration_s"] / 60),
+            **({"total_minutes_with_walking": round((r["duration_s"] + sum(w["duration_s"] for w in walks)) / 60)}
+               if walks else {}),
             "bike_facilities": bike_lanes.shares(tiers, a.dist_m),
             "lane_data_sources": sorted({s for s in lane_sources if s}) or ["none matched"],
             "steepest_climb": {"grade_pct": up[0], "street": up[1]},
@@ -152,8 +179,11 @@ def plan_bike_route(
         if stretches and len(real) < len(stretches):
             summary["possible_artifacts"] = len(stretches) - len(real)
         crossed = [{"name": b["name"] or "unnamed bridge", "at_mile": _miles(a.dist_m[b["start"]]),
-                    "length_m": round(a.dist_m[b["end"]] - a.dist_m[b["start"]])}
-                   for b in bridges.find_spans(a.points)]
+                    "length_m": round(a.dist_m[b["end"]] - a.dist_m[b["start"]]),
+                    "deck_heights": ("lidar" if b["deck_coverage"] >= bridges.LIDAR_COVERAGE
+                                     else "estimated: straight ramp" if b["deck_coverage"] == 0
+                                     else f"partly lidar ({b['deck_coverage']:.0%})")}
+                   for b in bridges.crossings(a.points)]
         if crossed:
             summary["bridges"] = crossed
         if gaps:
@@ -166,6 +196,7 @@ def plan_bike_route(
     results.sort(key=lambda s: (s["meets_limits"] is not True, -s["bike_facilities"].get("protected", 0), s["miles"]))
     out = {
         "resolved_places": [p["name"] for p in stops],
+        **({"bike_share": share_info} if share_info else {}),
         "limits": {"max_uphill_pct": max_uphill_pct},
         "routes": results,
     }
@@ -173,14 +204,56 @@ def plan_bike_route(
         worst = results[0]["steepest_climb"]
         out["note"] = (f"No route meets the limits (e.g. a {worst['grade_pct']}% climb on {worst['street']}). "
                        "Call get_grade_details on the best route_id and add a waypoint to steer around the problem stretch.")
-    if any(s.get("bridges") for s in results):
-        out["note_bridges"] = ("Elevation data has no bridge decks, so each bridge's grade is estimated as a straight "
-                               "ramp between its ends. Long river bridges rise toward the middle, so their real "
-                               "climb is steeper than shown: tell the rider which bridges the route crosses.")
+    if any(b["deck_heights"] != "lidar" for s in results for b in s.get("bridges", [])):
+        out["note_bridges"] = ("Some bridges have no LiDAR deck heights (see bridges[].deck_heights), so their grade is "
+                               "estimated as a straight ramp between the ends. A long bridge that rises toward the "
+                               "middle climbs more than shown: tell the rider which bridges those are.")
     if avoid and any(s["miles_on_avoided_corridors"] > 0.1 for s in results):
         out["note_avoid"] = ("Some routes use the avoided corridors (see miles_on_avoided_corridors). "
                              "Add waypoints on a parallel street to stay off them.")
     return json.dumps(out)
+
+
+DEFAULT_MAX_UPHILL_PCT = 5  # no survey: hills score 2, a cautious default for a new rider
+MIN_OPEN_DOCKS = 3  # prefer end docks with at least this many open slots: one open slot now may be gone on arrival
+
+
+def _end_dock_leg(destination: dict):
+    """(end dock, walking leg, report) for a Citi Bike trip, or an error message for the model.
+
+    Only the end dock is planned: riders unlocking a bike see where bikes are in the Citi Bike app,
+    but not where they will be able to dock at the other end.
+    """
+    try:
+        ends = citibike.nearest_with_docks(destination["lat"], destination["lng"], limit=10)
+    except citibike.CitiBikeError as e:
+        return str(e)
+    if not ends:
+        return (f"No Citi Bike dock with an open slot within {citibike.MAX_WALK_M} m of {destination['name']}. "
+                "Citi Bike does not serve Staten Island or parts of the outer boroughs. Ask the rider whether to "
+                "plan for their own bike (use_bike_share=false) or end somewhere else.")
+    roomy = [d for d in ends if d["docks"] >= MIN_OPEN_DOCKS]
+    ranked = roomy + [d for d in ends if d not in roomy]  # nearest roomy dock first, then nearly full ones
+    end = ranked[0]
+    dock = {"name": f"Citi Bike dock: {end['name']}", "lat": end["lat"], "lng": end["lng"]}
+    try:
+        w = stadia.compute_walk(dock, destination)
+    except MapsError as e:
+        return str(e)
+    walk = {"kind": "from_end_dock", "distance_m": w["distance_m"], "duration_s": w["duration_s"],
+            "points": [p for step in w["steps"] for p in step["points"]]}
+    report = {
+        "end_dock": {"name": end["name"], "open_docks": end["docks"],
+                     "walk_m": walk["distance_m"], "walk_minutes": round(walk["duration_s"] / 60)},
+        "backup_end_docks": [f"{d['name']} ({d['docks']} open, {d['straight_m']} m from the destination)"
+                             for d in ranked[1:3]],
+        "as_of": end["as_of"],
+        "note": ("The ride starts at the origin: the rider picks up a bike there in the Citi Bike app. Open-slot "
+                 "counts are live and change minute to minute; if the end dock fills up, use a backup dock."),
+    }
+    if end["docks"] < MIN_OPEN_DOCKS:
+        report["warning"] = f"Every dock in reach is nearly full; {end['name']} has only {end['docks']} open."
+    return dock, [walk], report
 
 
 def get_grade_details(route_id: str) -> str:
@@ -274,6 +347,9 @@ def route_geojson(route_id: str) -> dict | None:
     return {
         "type": "FeatureCollection",
         "properties": {"limits": limits, "stops": record["stops"], "steep_spots": steep_spots,
+                       "walks": [{"kind": w["kind"], "coords": [[lng, lat] for lat, lng in w["points"]]}
+                                 for w in record.get("walks", [])],
+                       "docks": record.get("docks", []),
                        "cue_sheet": cue_sheet(record["route"]["steps"])},
         "features": [
             {"type": "Feature", "geometry": {"type": "LineString", "coordinates": f["coords"]},

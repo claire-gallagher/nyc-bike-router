@@ -54,7 +54,7 @@ def fakes(monkeypatch):
 
     monkeypatch.setattr(grade, "analyze_route", analyze)
     monkeypatch.setattr(tools.bike_lanes, "load", lambda: None)
-    monkeypatch.setattr(tools.bridges, "find_spans", lambda pts: state.get("bridges", []))
+    monkeypatch.setattr(tools.bridges, "crossings", lambda pts: state.get("bridges", []))
     return state
 
 
@@ -115,14 +115,76 @@ def test_cue_sheet_names_unnamed_steps():
     assert tools.cue_sheet(steps)[0]["instruction"] == "Turn right (path toward Hudson River Greenway)."
 
 
-def test_bridge_crossings_are_reported_with_a_note(fakes):
-    fakes["bridges"] = [{"start": 20, "end": 60, "name": "Test Bridge"}]
+def test_lidar_bridge_is_reported_without_a_note(fakes):
+    fakes["bridges"] = [{"start": 20, "end": 60, "name": "Test Bridge", "deck_coverage": 0.9}]
     out = json.loads(tools.plan_bike_route("A", "B"))
     [b] = out["routes"][0]["bridges"]
-    assert b["name"] == "Test Bridge" and b["length_m"] == 200
+    assert b == {"name": "Test Bridge", "at_mile": b["at_mile"], "length_m": 200, "deck_heights": "lidar"}
+    assert "note_bridges" not in out
+
+
+def test_bridge_without_deck_heights_gets_a_note(fakes):
+    fakes["bridges"] = [{"start": 20, "end": 60, "name": None, "deck_coverage": 0.0},
+                        {"start": 70, "end": 80, "name": "Half Bridge", "deck_coverage": 0.3}]
+    out = json.loads(tools.plan_bike_route("A", "B"))
+    a, b = out["routes"][0]["bridges"]
+    assert (a["name"], a["deck_heights"]) == ("unnamed bridge", "estimated: straight ramp")
+    assert b["deck_heights"] == "partly lidar (30%)"
     assert "straight ramp" in out["note_bridges"]
 
 
 def test_no_bridge_note_without_bridges(fakes):
     out = json.loads(tools.plan_bike_route("A", "B"))
     assert "bridges" not in out["routes"][0] and "note_bridges" not in out
+
+
+@pytest.fixture
+def docks(fakes, monkeypatch):
+    """Citi Bike end docks near the destination, nearest first; walks of 200 m."""
+    def dock(name, open_, m):
+        return {"id": name, "name": name, "lat": START[0], "lng": START[1],
+                "docks": open_, "straight_m": m, "as_of": "2026-12-07T19:00:00+00:00"}
+
+    state = {"ends": [dock("Nearly Full", 1, 80), dock("Roomy", 9, 150), dock("Also Roomy", 5, 300)]}
+    monkeypatch.setattr(tools.citibike, "nearest_with_docks", lambda lat, lng, limit: state["ends"])
+    walk = {"distance_m": 200, "duration_s": 150, "steps": [{"points": [north(0), north(200)]}]}
+    monkeypatch.setattr(stadia, "compute_walk", lambda a, b: walk)
+    rode = []
+    monkeypatch.setattr(stadia, "compute_bike_routes",
+                        lambda stops, **kw: rode.append([s["name"] for s in stops]) or [fake_route(fakes["segments"])])
+    state["rode"] = rode
+    state["dock"] = dock
+    return state
+
+
+def test_bike_share_rides_from_origin_to_a_roomy_end_dock(docks):
+    out = json.loads(tools.plan_bike_route("Columbus Circle", "The Battery", use_bike_share=True))
+    assert docks["rode"] == [["Columbus Circle", "Citi Bike dock: Roomy"]]  # skips the nearly full nearer dock
+    share = out["bike_share"]
+    assert share["end_dock"] == {"name": "Roomy", "open_docks": 9, "walk_m": 200, "walk_minutes": 2}
+    assert share["backup_end_docks"][0].startswith("Also Roomy (5 open")
+    assert "warning" not in share
+    r = out["routes"][0]
+    assert r["minutes"] + 2 <= r["total_minutes_with_walking"] <= r["minutes"] + 3  # 2.5 min walk, rounded
+    geo = tools.route_geojson(r["route_id"])
+    assert [w["kind"] for w in geo["properties"]["walks"]] == ["from_end_dock"]
+    assert [d["name"] for d in geo["properties"]["docks"]] == ["Citi Bike dock: Roomy"]
+
+
+def test_nearly_full_dock_is_used_with_a_warning_when_nothing_better(docks):
+    docks["ends"] = [docks["dock"]("Nearly Full", 1, 80)]
+    share = json.loads(tools.plan_bike_route("A", "B", use_bike_share=True))["bike_share"]
+    assert share["end_dock"]["name"] == "Nearly Full" and "nearly full" in share["warning"]
+
+
+def test_no_dock_in_reach_says_what_to_do(docks):
+    docks["ends"] = []
+    out = json.loads(tools.plan_bike_route("The Battery", "Snug Harbor", use_bike_share=True))
+    assert "Staten Island" in out["error"] and "use_bike_share=false" in out["error"]
+    assert docks["rode"] == []
+
+
+def test_own_bike_has_no_dock_legs(docks):
+    out = json.loads(tools.plan_bike_route("A", "B"))
+    assert "bike_share" not in out and docks["rode"] == [["A", "B"]]
+    assert "total_minutes_with_walking" not in out["routes"][0]

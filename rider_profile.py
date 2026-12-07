@@ -1,8 +1,9 @@
-"""The rider survey and the structured profile it turns into. STUB.
+"""The rider survey and the structured profile it turns into.
 
-Fixed survey questions map straight to routing and scoring parameters with no model call. The one
-free-text question ("mood, notes, stops") goes to the model, which must return a schema-checked
-ProfileTweaks object (structured output), not prose.
+Fixed survey questions map straight to routing and scoring parameters with no model call
+(from_survey). The one free-text question ("notes") goes to the model, which must return a
+schema-checked ProfileTweaks object (structured output, route_agents/profile_reader.py), not prose.
+apply_tweaks merges it under rules enforced here: notes can make the climb limit stricter, never looser.
 """
 
 from typing import Annotated, Literal
@@ -16,7 +17,7 @@ class SurveyAnswers(BaseModel):
     """What the rider fills in before planning: three 1-5 scores plus free-text notes."""
 
     region: Literal["nyc"] = "nyc"  # other regions show as "coming soon" in the UI
-    use_bike_share: bool = True  # Citi Bike (adds walk-to-dock and dock-to-walk legs) or own bike
+    use_bike_share: bool = True  # Citi Bike (ends at a dock with open slots, then a walk) or own bike
     destination: str | None = None
     elevation: Score = Field(3, description="how hilly the ride may be: 1 = flat, 5 = bring it on")
     speed: Score = Field(3, description="how much the fastest route matters: 1 = all day, 5 = running late")
@@ -30,18 +31,28 @@ def _scale(score: int, at_1: float, at_5: float) -> float:
 
 
 class NamedStop(BaseModel):
-    query: str  # something places.resolve can look up
-    reason: str
+    query: str = Field(description="what to look up, e.g. 'coffee shop' or 'Whole Foods Union Square'")
+    reason: str = Field(description="why the rider wants it, in their words")
+    where: Literal["start", "middle", "end", "anywhere"] = Field(
+        "anywhere", description="where along the ride the rider wants the stop")
 
 
 class ProfileTweaks(BaseModel):
-    """What the model may change based on the free-text notes. Returned as structured output."""
+    """What the model may change based on the free-text notes. Returned as structured output.
 
-    protected_lane_weight: float | None = Field(None, ge=0, le=1)
-    hill_weight: float | None = Field(None, ge=0, le=1)
-    scenery_weight: float | None = Field(None, ge=0, le=1)
-    stops: list[NamedStop] = []
-    explanation: str = ""  # shown to the rider: what was changed and why
+    Every field is optional: leave a field null (or the list empty) when the notes don't ask for it.
+    """
+
+    max_uphill_pct: float | None = Field(
+        None, ge=2, le=12, description="a stricter climb limit in percent, only if the notes ask for flatter "
+                                       "(tired legs, sore knee, heavy load); never to allow steeper climbs")
+    protected_lane_weight: float | None = Field(
+        None, ge=0, le=1, description="0-1: how strongly to prefer protected bike lanes (1 = strongly)")
+    hill_weight: float | None = Field(None, ge=0, le=1, description="0-1: how strongly to avoid hills (1 = strongly)")
+    scenery_weight: float | None = Field(
+        None, ge=0, le=1, description="0-1: how much the rider wants parks, trees, quiet streets")
+    stops: list[NamedStop] = Field([], description="places the rider wants to stop on the way")
+    explanation: str = Field("", description="one or two sentences to the rider: what was changed and why")
 
 
 class RiderProfile(BaseModel):
@@ -86,6 +97,29 @@ def from_survey(answers: SurveyAnswers) -> RiderProfile:
 
 
 def apply_tweaks(profile: RiderProfile, tweaks: ProfileTweaks) -> RiderProfile:
-    """Merge the model's structured tweaks into the profile. TODO: call the model to get tweaks."""
-    update = {k: v for k, v in tweaks.model_dump(exclude={"explanation"}).items() if v not in (None, [])}
+    """Merge the model's structured tweaks into the profile.
+
+    Enforced here, not trusted to the model: the climb limit can only go down.
+    """
+    update = {k: v for k, v in tweaks.model_dump(exclude={"explanation", "stops"}).items() if v is not None}
+    if "max_uphill_pct" in update:
+        update["max_uphill_pct"] = min(update["max_uphill_pct"], profile.max_uphill_pct)
+    if tweaks.stops:
+        update["stops"] = [*profile.stops, *tweaks.stops]
     return profile.model_copy(update=update)
+
+
+def describe(profile: RiderProfile) -> str:
+    """The profile in plain words, for the planner's instructions."""
+    lines = [
+        f"- Climbs: at most {profile.max_uphill_pct:g}% (pass max_uphill_pct={profile.max_uphill_pct:g}). "
+        "Short climbs over the limit can be walked; descents never count against a route.",
+        f"- Bike: {'Citi Bike (pass use_bike_share=true): the ride ends at a dock with open slots, then a walk'
+                    if profile.use_bike_share else 'their own bike (use_bike_share=false)'}.",
+        f"- Protected bike lanes: weight {profile.protected_lane_weight:.2f} of 1. A safer route may be up to "
+        f"{profile.max_detour_ratio:.2f}x the length of the shortest one.",
+        f"- Scenery (parks, trees, quiet streets): weight {profile.scenery_weight:.2f} of 1.",
+    ]
+    for s in profile.stops:
+        lines.append(f"- Wants a stop: {s.query} ({s.reason}; {s.where} of the ride).")
+    return "\n".join(lines)

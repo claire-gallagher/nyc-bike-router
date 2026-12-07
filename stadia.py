@@ -156,3 +156,25 @@ def compute_bike_routes(
 
     trips = [data["trip"]] + [a["trip"] for a in data.get("alternates", [])]
     return [_parse_trip(t) for t in trips]
+
+
+def compute_walk(a: dict, b: dict) -> dict:
+    """Walking route between two places (dicts with name, lat, lng): distance_m, duration_s, steps.
+
+    Used for the legs between a rider's start or destination and a Citi Bike dock.
+    """
+    body = {
+        "locations": [{"lat": a["lat"], "lon": a["lng"], "type": "break"}, {"lat": b["lat"], "lon": b["lng"], "type": "break"}],
+        "costing": "pedestrian",
+        "units": "kilometers",
+        "language": "en-US",
+    }
+    try:
+        resp = requests.post(ROUTE_URL, json=body, params={"api_key": _key()}, timeout=20)
+        data = resp.json()
+    except (requests.RequestException, ValueError) as e:
+        raise MapsError(f"Walking route request failed: {e}") from e
+    if not resp.ok:
+        raise MapsError(f"No walking route from {a['name']} to {b['name']} "
+                        f"(HTTP {resp.status_code}, error {data.get('error_code')}): {data.get('error', '')}")
+    return _parse_trip(data["trip"])

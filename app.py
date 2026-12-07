@@ -17,6 +17,7 @@ load_dotenv()
 
 import gpx  # noqa: E402
 import rider_profile  # noqa: E402
+from route_agents import profile_reader  # noqa: E402
 import tools  # noqa: E402  (reads keys from the environment)
 from route_agents.planner import build_planner  # noqa: E402
 
@@ -67,6 +68,7 @@ app = FastAPI()
 class ChatRequest(BaseModel):
     message: str
     session_id: str | None = None
+    profile: rider_profile.RiderProfile | None = None  # from POST /profile; the page sends it every time
 
 
 class ChatResponse(BaseModel):
@@ -84,9 +86,12 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
     # Get or create the session. A new SQLiteSession on the same file sees the same history.
     session_id = request.session_id or str(uuid.uuid4())
     session = SQLiteSession(session_id, SESSIONS_DB)
+    token = tools.PROFILE.set(request.profile)  # the tools fall back to it; reset when this request ends
     try:
-        # The Runner is our run_agent() loop. The session loads and saves the history.
-        result = await Runner.run(agent, request.message, session=session, hooks=hooks, max_turns=MAX_TURNS)
+        # The Runner is our run_agent() loop. The session loads and saves the history. The profile is
+        # the run context, so the planner's instructions describe this rider.
+        result = await Runner.run(agent, request.message, session=session, hooks=hooks, max_turns=MAX_TURNS,
+                                  context=request.profile)
         response = result.final_output
     except MaxTurnsExceeded:
         response = ("I checked a lot of routes without settling on an answer. Try narrowing it down: "
@@ -94,6 +99,8 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
     except Exception as e:
         # Auth, billing, a model that is not running: show it in the chat, not as a 500.
         response = f"Model call failed: {type(e).__name__}: {str(e)[:300]}"
+    finally:
+        tools.PROFILE.reset(token)
     return ChatResponse(response=response, session_id=session_id, tool_calls=hooks.tool_calls)
 
 
@@ -130,10 +137,23 @@ def get_route(route_id: str):
     return geojson
 
 
-@app.post("/profile")
-def make_profile(answers: rider_profile.SurveyAnswers) -> rider_profile.RiderProfile:
-    """Survey answers to a rider profile. TODO: model call for the free-text notes (ProfileTweaks)."""
-    return rider_profile.from_survey(answers)
+class ProfileResponse(BaseModel):
+    profile: rider_profile.RiderProfile
+    tweaks: rider_profile.ProfileTweaks | None = None  # the model's structured reading of the notes
+    notes_error: str | None = None  # the notes couldn't be read; the profile is from the scores alone
+
+
+@app.post("/profile", response_model=ProfileResponse)
+async def make_profile(answers: rider_profile.SurveyAnswers):
+    """Survey answers to a rider profile: scores map to numbers in code, notes go to the model."""
+    profile = rider_profile.from_survey(answers)
+    if not answers.notes.strip():
+        return ProfileResponse(profile=profile)
+    try:
+        tweaks = await profile_reader.read_notes(answers.notes)
+    except Exception as e:
+        return ProfileResponse(profile=profile, notes_error=f"{type(e).__name__}: {str(e)[:200]}")
+    return ProfileResponse(profile=rider_profile.apply_tweaks(profile, tweaks), tweaks=tweaks)
 
 
 @app.post("/routes/{route_id}/approve")

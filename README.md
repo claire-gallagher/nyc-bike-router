@@ -21,16 +21,16 @@ This repo starts from my Project 1, [rollerblade-router](https://github.com/clai
 | Leaflet map UI | `index.html` | Rebranded; city-wide view |
 | Cloud Run deploy | `scripts/setup_gcp.sh` | New bucket name and data check |
 
-Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, skating speeds and prompts) and the LiDAR prep. LiDAR may return only as a ground-truth reference for the eval.
+Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, skating speeds and prompts) and the LiDAR bare-earth prep. LiDAR returns in two places: bridge deck heights from the 2017 point cloud (`scripts/prep_bridge_decks.py`), and as a ground-truth reference for the eval.
 
 ## Planned features
 
 | Feature | Where | Status |
 |---|---|---|
 | USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | works |
-| Bridge smoothing (bare-earth models drop bridges) | `bridges.py`, `scripts/prep_bridges.py` | works; decks are straight ramps, so big bridges' climbs are understated (routes list the bridges they cross) |
+| Bridge decks (bare-earth models drop bridges) | `bridges.py`, `scripts/prep_bridges.py`, `scripts/prep_bridge_decks.py` | works with straight ramps: LION finds the bridges and each is rebuilt as a straight ramp between its ends, labeled "estimated" in the route. LiDAR deck heights (which keep the hump) are coded and tested but the citywide deck file isn't built yet, so they're off for now |
 | NYC DOT lanes with OpenStreetMap fallback | `bike_lanes.py`, `osm_lanes.py` | DOT works; OSM stub |
-| Citi Bike dock lookup (live GBFS) | `citibike.py` | stub |
+| Citi Bike end-dock planning (live GBFS) | `citibike.py`, `tools.plan_bike_route(use_bike_share=True)`, `stadia.compute_walk` | works: the ride starts where the rider is (they find a bike in the Citi Bike app) and ends at the nearest dock within 500 m of the destination with at least 3 open slots, plus backups and a walking leg from Stadia; no dock in reach (e.g. Staten Island) returns an error telling the agent to plan for the rider's own bike |
 | Survey to structured rider profile | `rider_profile.py`, `POST /profile` | stub (schema written) |
 | Planner and critic agents | `route_agents/planner.py`, `route_agents/critic.py` | planner runs with placeholder prompt; critic stub |
 | Rider approval before GPX export | `gpx.py`, `POST /routes/{id}/approve`, `GET /routes/{id}/gpx` | approval gate works; GPX writer stub |
@@ -46,7 +46,8 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 | Bike facilities | NYC DOT, [New York City Bike Routes](https://data.cityofnewyork.us/dataset/New-York-City-Bike-Routes/mzxg-pwib); OSM cycleway tags as fallback (planned) |
 | Elevation | [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) 1/3 arc-second DEM |
 | Bridge locations | NYC DCP [LION](https://www.nyc.gov/site/planning/data-maps/open-data/dwn-lion.page) street segments whose roadway type is Bridge |
-| Bike share | Citi Bike [GBFS](https://gbfs.org/) feed (planned) |
+| Bridge deck heights | 2017 NYC Topobathy LiDAR point cloud, class 17 (bridge deck), via [NOAA's copy](https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/entwine/geoid18/9306/ept.json) |
+| Bike share | Citi Bike [GBFS](https://gbfs.org/) feed, live (status cached 60 s) |
 
 ## Running locally
 

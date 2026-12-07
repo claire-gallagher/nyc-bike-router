@@ -84,3 +84,9 @@ def test_missing_key_is_actionable(monkeypatch):
     monkeypatch.delenv("STADIA_API_KEY", raising=False)
     with pytest.raises(stadia.MapsError, match="STADIA_API_KEY"):
         stadia.search_places("Pier 25")
+
+
+def test_walk_uses_pedestrian_costing(post):
+    w = stadia.compute_walk(A, B)
+    assert post["body"]["costing"] == "pedestrian"
+    assert w["distance_m"] == 350 and w["steps"]
