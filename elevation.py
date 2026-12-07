@@ -83,10 +83,11 @@ def load_dem() -> Dem:
 def get_elevations(points: list[tuple[float, float]]) -> list[float | None]:
     """Elevation in meters for each (lat, lng) along a route, in order; None where there's no data.
 
-    Bridge spans are smoothed into straight ramps between their ends (bridges.py), because the
-    bare-earth raster has no bridge decks.
+    The bare-earth raster has no bridge decks, so bridge spans are rebuilt from LiDAR deck heights
+    (bridges.py), or a straight ramp between their ends where there are none.
     """
     import bridges
 
     raw = load_dem().sample(points)
-    return bridges.smooth_bridges(raw, bridges.bridge_mask(points))
+    mask = bridges.bridge_mask(points)
+    return bridges.smooth_bridges(raw, mask, bridges.deck_heights(points, mask))

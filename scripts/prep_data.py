@@ -1,7 +1,8 @@
 """Build everything in data/ in order. Run once: uv run scripts/prep_data.py
 
   1. prep_elevation.py   USGS 3DEP 10 m elevation for the five boroughs (~60 MB, about a minute)
-  2. prep_bridges.py     LION bridge segments, so elevation can be smoothed across bridge decks
+  2. prep_bridges.py     LION bridge segments, so elevation can be rebuilt across bridge decks
+  2b. prep_bridge_decks.py  LiDAR deck heights along those segments (needs step 2)
   3. prep_bike_lanes.py  NYC DOT bike facilities, all boroughs
 
 TODO, as the features land: prep_osm_lanes.py (OSM fallback).
@@ -16,6 +17,7 @@ DATA = HERE.parent / "data"
 STEPS = [
     ("prep_elevation.py", "nyc_usgs_10m.tif"),
     ("prep_bridges.py", "bridges_nyc.geojson"),
+    ("prep_bridge_decks.py", "bridge_decks_nyc.npz"),
     ("prep_bike_lanes.py", "bike_routes_nyc.geojson"),
 ]
 

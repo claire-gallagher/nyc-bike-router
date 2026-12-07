@@ -5,30 +5,42 @@ Bare-earth elevation models (USGS 3DEP included) remove bridges, so a route over
 
   1. scripts/prep_bridges.py pulls every LION segment whose roadway type is Bridge (NYC DCP's street
      map; road decks and the bridges' own bike and pedestrian paths) into data/bridges_nyc.geojson.
-  2. find_spans() finds the runs of resampled route points that travel along a bridge segment.
-  3. smooth_bridges() replaces elevations on each run with a straight line between the elevations
-     at the two ends (the abutments).
+  2. scripts/prep_bridge_decks.py pulls LiDAR deck heights (2017 NYC LiDAR, class 17 "bridge deck")
+     along those segments into data/bridge_decks_nyc.npz. Optional: without it, every bridge is a
+     straight ramp (step 4) and routes say so.
+  3. find_spans() finds the runs of resampled route points that travel along a bridge segment.
+  4. smooth_bridges() rebuilds each run's profile through the ground at its two ends and the LiDAR
+     deck heights in between, so a river bridge keeps its hump. Where there are no deck heights (a
+     lower deck the survey couldn't see, a gap in the data), the profile is a straight line between
+     the nearest known heights, and a bridge with none at all becomes a straight ramp.
 
-Known limit: a straight ramp understates big bridges. The East River bridges rise toward midspan, so
-their real climb is steeper than the smoothed one. Routes report the bridges they cross
-(tools.plan_bike_route) so this is visible rather than hidden.
+Routes report each bridge they cross and how much of it has LiDAR deck heights (crossings()).
 """
 
 import json
+import logging
 import math
 from collections import Counter
 from pathlib import Path
 
 import numpy as np
+import shapely
 from shapely import LineString, Point, STRtree
 
 from bike_lanes import to_xy
 from settings import DATA_DIR
 
+log = logging.getLogger(__name__)
+
 BRIDGES_PATH = DATA_DIR / "bridges_nyc.geojson"
+DECKS_PATH = DATA_DIR / "bridge_decks_nyc.npz"
+DECK_MATCH_M = 5  # nearest LiDAR deck cell (2 m grid) must be this close to the route point
+DECK_MEDIAN_PTS = 5  # rolling median over this many deck heights, to drop a stray reading from another level
+LIDAR_COVERAGE = 0.5  # a bridge counts as measured when at least this share of it has deck heights
 MATCH_M = 10  # how far a route point may be from a bridge segment and still be on it
 MAX_ANGLE_DEG = 30  # a bridge segment at a sharper angle than this is crossed over or under, not ridden
 FILL_GAP_PTS = 4  # join bridge runs separated by this many unmatched points (20 m at 5 m spacing)
+MIN_SPAN_PTS = 3  # drop bridge runs shorter than this many steps (15 m at 5 m spacing)
 
 
 class Bridges:
@@ -96,6 +108,8 @@ def find_spans(points: list[tuple[float, float]], bridges: Bridges | None = None
             spans.append({"start": i, "end": i, "names": []})
         if isinstance(h, str):
             spans[-1]["names"].append(h)
+    # A run this short is a route touching a bridge's end where it meets the street, not a crossing.
+    spans = [s for s in spans if s["end"] - s["start"] >= MIN_SPAN_PTS]
     for s in spans:
         names = s.pop("names")
         s["name"] = Counter(names).most_common(1)[0][0] if names else None
@@ -111,13 +125,92 @@ def bridge_mask(points: list[tuple[float, float]], bridges: Bridges | None = Non
     return mask
 
 
-def smooth_bridges(elevations: list[float | None], mask: list[bool]) -> list[float | None]:
-    """Linear interpolation across each run of bridge points, anchored on the points either side.
+class Decks:
+    """LiDAR bridge deck heights on a 2 m grid, looked up by nearest cell."""
 
-    Runs that touch the start or end of the route, or whose anchors have no data, are left as None
-    so they show up as gaps rather than invented grades.
+    def __init__(self, path: str | Path):
+        d = np.load(path)
+        x, y = to_xy(np.asarray(d["lat"]), np.asarray(d["lng"]))
+        self.z = np.asarray(d["z"], dtype=float)
+        self.tree = STRtree(shapely.points(x, y))
+
+    def sample(self, points: list[tuple[float, float]]) -> list[float | None]:
+        if not points:
+            return []
+        lat, lng = np.array(points).T
+        x, y = to_xy(lat, lng)
+        (pt_idx, deck_idx), _ = self.tree.query_nearest(shapely.points(x, y), max_distance=DECK_MATCH_M,
+                                                        return_distance=True, all_matches=False)
+        out: list[float | None] = [None] * len(points)
+        for i, j in zip(pt_idx, deck_idx):
+            out[i] = float(self.z[j])
+        return out
+
+
+_decks: Decks | None = None
+_warned_no_decks = False
+
+
+def load_decks() -> Decks | None:
+    """The LiDAR deck heights, loaded on first use, or None if they haven't been prepared.
+
+    Deck heights are optional: without them every bridge is a straight ramp between its ends, and
+    plan_bike_route labels each one "estimated: straight ramp". A city with no classified LiDAR
+    works the same way.
+    """
+    global _decks, _warned_no_decks
+    if _decks is None:
+        if not DECKS_PATH.exists():
+            if not _warned_no_decks:
+                log.warning("No bridge deck heights at %s; bridges will be straight ramps. "
+                            "To add them: uv run scripts/prep_bridge_decks.py", DECKS_PATH)
+                _warned_no_decks = True
+            return None
+        _decks = Decks(DECKS_PATH)
+    return _decks
+
+
+def deck_heights(points: list[tuple[float, float]], mask: list[bool], decks: Decks | None = None) -> list[float | None]:
+    """LiDAR deck height at each masked (on-bridge) point; None elsewhere, where there is none,
+    or for every point if no deck heights have been prepared."""
+    idx = [i for i, m in enumerate(mask) if m]
+    out: list[float | None] = [None] * len(points)
+    decks = decks or load_decks()
+    if idx and decks is not None:
+        for i, z in zip(idx, decks.sample([points[i] for i in idx])):
+            out[i] = z
+    return out
+
+
+def crossings(points: list[tuple[float, float]], bridges: Bridges | None = None, decks: Decks | None = None) -> list[dict]:
+    """find_spans, plus the share of each span that has LiDAR deck heights ("deck_coverage")."""
+    spans = find_spans(points, bridges)
+    mask = [False] * len(points)
+    for s in spans:
+        mask[s["start"]:s["end"] + 1] = [True] * (s["end"] - s["start"] + 1)
+    deck = deck_heights(points, mask, decks)
+    for s in spans:
+        run = deck[s["start"]:s["end"] + 1]
+        s["deck_coverage"] = round(sum(z is not None for z in run) / len(run), 2)
+    return spans
+
+
+def _rolling_median(values: list[float], n: int) -> list[float]:
+    half = n // 2
+    return [float(np.median(values[max(0, k - half):k + half + 1])) for k in range(len(values))]
+
+
+def smooth_bridges(elevations: list[float | None], mask: list[bool],
+                   deck: list[float | None] | None = None) -> list[float | None]:
+    """Rebuild each run of bridge points from the ground at its ends and the deck heights between.
+
+    deck: LiDAR deck height per point (None where unknown); without it every bridge is a straight
+    ramp between its ends. Points before the first known height or after the last (a run touching
+    the start or end of the route, or an end with no data) are left as None, so they show up as gaps
+    rather than invented grades.
     """
     out = list(elevations)
+    deck = deck or [None] * len(out)
     n = len(out)
     i = 0
     while i < n:
@@ -127,14 +220,19 @@ def smooth_bridges(elevations: list[float | None], mask: list[bool]) -> list[flo
         j = i
         while j + 1 < n and mask[j + 1]:
             j += 1
-        before, after = i - 1, j + 1
-        if before < 0 or after >= n or out[before] is None or out[after] is None:
-            for k in range(i, j + 1):
+        on_deck = [k for k in range(i, j + 1) if deck[k] is not None]
+        known_k = list(on_deck)
+        known_z = _rolling_median([deck[k] for k in on_deck], DECK_MEDIAN_PTS) if on_deck else []
+        if i - 1 >= 0 and out[i - 1] is not None:
+            known_k.insert(0, i - 1)
+            known_z.insert(0, out[i - 1])
+        if j + 1 < n and out[j + 1] is not None:
+            known_k.append(j + 1)
+            known_z.append(out[j + 1])
+        for k in range(i, j + 1):
+            if len(known_k) < 2 or k < known_k[0] or k > known_k[-1]:
                 out[k] = None
-        else:
-            span = after - before
-            for k in range(i, j + 1):
-                t = (k - before) / span
-                out[k] = out[before] + t * (out[after] - out[before])
+            else:
+                out[k] = float(np.interp(k, known_k, known_z))
         i = j + 1
     return out
