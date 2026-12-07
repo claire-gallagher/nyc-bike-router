@@ -1,7 +1,8 @@
 """The planner agent's tools. Each returns a JSON string written for the model to read.
 
 Carried over from Project 1 (rollerblade-router): plan_skate_route became plan_bike_route, and the
-Manhattan skate-loop catalog was dropped. New tools (docks, critic inputs, GPX) are stubs elsewhere.
+Manhattan skate-loop catalog was dropped. The critic (route_agents/critic.py) reads the same ROUTES
+records to check the planner's pick.
 
 Route geometry and per-point grades stay server-side in ROUTES, keyed by route_id; the model gets
 compact summaries. The frontend fetches geometry from GET /routes/{route_id}.
@@ -156,7 +157,7 @@ def plan_bike_route(
 
         route_id = _store({
             "route": r, "analysis": a, "tiers": tiers, "stops": stops, "walks": walks, "docks": docks,
-            "limits": {"max_uphill_pct": max_uphill_pct},
+            "limits": {"max_uphill_pct": max_uphill_pct}, "bike_share": share_info,
         })
         summary = {
             "route_id": route_id,
@@ -190,6 +191,7 @@ def plan_bike_route(
             summary["no_grade_data"] = [f"{g['streets'][0]} (mile {_miles(g['start_m'])}-{_miles(g['end_m'])})" for g in gaps]
         if avoid:
             summary["miles_on_avoided_corridors"] = on_avoided
+        ROUTES[route_id]["summary"] = summary  # what the planner saw: the critic checks the reply against it
         results.append(summary)
 
     # Best first: meets the limits, then more protected lane, then shorter.

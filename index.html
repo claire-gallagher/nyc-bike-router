@@ -473,6 +473,40 @@
                 max-height: 220px;
                 overflow: auto;
             }
+            .tool.review .name {
+                color: #6d28d9;
+            }
+            .tool.review.back .status {
+                color: #b45309;
+            }
+            .tool .issues {
+                margin: 4px 0 0 22px;
+                padding-left: 14px;
+                font-size: 0.75rem;
+                line-height: 1.45;
+            }
+            .tool .issues .must_fix {
+                color: #b45309;
+            }
+            .tool .issues .mention,
+            .tool .issues .suggestion {
+                color: var(--muted);
+            }
+            .review-badge {
+                margin-top: 8px;
+                font-size: 0.75rem;
+                padding: 4px 8px;
+                border-radius: 6px;
+                display: inline-block;
+            }
+            .review-badge.ok {
+                background: #ecfdf3;
+                color: #027a48;
+            }
+            .review-badge.back {
+                background: #fffaeb;
+                color: #b54708;
+            }
             .tool .label {
                 color: var(--muted);
                 margin-top: 6px;
@@ -875,7 +909,8 @@
 
             // Routes planned in this reply, as chips for the map. The agent often tries several before
             // settling, so show the ones that fit the limits first, latest first, without duplicates.
-            function plannedRoutes(toolCalls) {
+            // pickedId: the route the planner recommended and the critic reviewed; it goes first.
+            function plannedRoutes(toolCalls, pickedId) {
                 const routes = [];
                 for (const call of toolCalls) {
                     if (call.name !== "plan_bike_route") continue;
@@ -884,6 +919,7 @@
                 }
                 routes.reverse();
                 routes.sort((a, b) => (b.meets_limits === true) - (a.meets_limits === true));
+                routes.sort((a, b) => (b.route_id === pickedId) - (a.route_id === pickedId));
                 const seen = new Set();
                 return routes
                     .filter((r) => {
@@ -963,6 +999,16 @@
                 return details;
             }
 
+            // Under each reply: what the critic decided, so the generator/critic loop is visible.
+            function reviewBadge(reviews) {
+                const last = reviews[reviews.length - 1];
+                const n = reviews.length;
+                const text = last.accept
+                    ? "Checked by the route critic: accepted" + (n > 1 ? " after " + (n - 1) + " revision" + (n > 2 ? "s" : "") : " first time")
+                    : "Route critic: still has problems after " + n + " round" + (n > 1 ? "s" : "") + " (listed above)";
+                return el("div", "review-badge" + (last.accept ? " ok" : " back"), text);
+            }
+
             // One line per call, readable while the agent works; full args and result inside.
             function describeCall(name, args) {
                 if (name === "plan_bike_route") {
@@ -1019,6 +1065,29 @@
                 return {
                     start(e) {
                         row(e.id, e.name, e.args);
+                    },
+                    // One critic verdict: accepted, or sent back to the planner with what must change.
+                    review(e) {
+                        const fixes = e.issues.filter((i) => i.severity === "must_fix");
+                        const box = el("div", "tool review" + (e.accept ? " ok" : " back"));
+                        const head = el("div", "head");
+                        head.appendChild(el("span", "status", e.accept ? "✓" : "↩"));
+                        head.appendChild(el("span", "name", "critic"));
+                        head.appendChild(el("span", "what", "round " + e.round + " · route " + e.route_id));
+                        box.appendChild(head);
+                        box.appendChild(
+                            el("div", "outcome", e.accept ? "accepted" : "sent back: " + fixes.length + " to fix"),
+                        );
+                        if (e.issues.length || e.suggestion) {
+                            const list = el("ul", "issues");
+                            for (const i of e.issues) {
+                                list.appendChild(el("li", i.severity, (i.severity === "must_fix" ? "Fix: " : "Mention: ") + i.where + " — " + i.detail));
+                            }
+                            if (e.suggestion) list.appendChild(el("li", "suggestion", "Suggestion: " + e.suggestion));
+                            box.appendChild(list);
+                        }
+                        details.appendChild(box);
+                        messages.scrollTop = messages.scrollHeight;
                     },
                     end(e) {
                         if (!rows[e.id]) row(e.id, e.name, e.args);
@@ -1084,12 +1153,16 @@
                     for await (const event of streamEvents(res)) {
                         if (event.type === "tool_start") panel.start(event);
                         else if (event.type === "tool_end") panel.end(event);
+                        else if (event.type === "review") panel.review(event);
                         else if (event.type === "done") {
                             sessionId = event.session_id;
                             clearInterval(timer);
                             reply.classList.remove("loading");
                             content.innerHTML = DOMPurify.sanitize(marked.parse(event.response || ""));
-                            renderRoutes(reply, plannedRoutes(event.tool_calls || []));
+                            const reviews = event.reviews || [];
+                            const last = reviews[reviews.length - 1];
+                            if (last) reply.appendChild(reviewBadge(reviews));
+                            renderRoutes(reply, plannedRoutes(event.tool_calls || [], last && last.route_id));
                             panel.finish();
                         }
                     }

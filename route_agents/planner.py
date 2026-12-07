@@ -1,17 +1,32 @@
-"""Planner agent: proposes candidate routes for the rider's profile, using the tools in tools.py.
+"""Planner agent: plans routes for the rider's profile with the tools in tools.py, and recommends one.
 
 Adapted from Project 1's single Skate Router agent. The rider's survey profile is added to the
-instructions for every request (instructions()), and tools.PROFILE enforces it in the tools.
+instructions for every request (instructions()), and tools.PROFILE enforces it in the tools. Its
+answer is a PlannerAnswer, which the critic (critic.py) checks before the rider sees it.
 """
 
 import os
 
-from agents import Agent, ModelSettings, function_tool
+from agents import Agent, AgentOutputSchema, ModelSettings, function_tool
 from agents.extensions.models.litellm_model import LitellmModel
+from openai.types.shared import Reasoning
+from pydantic import BaseModel, Field
 
 import tools
 
+
+class PlannerAnswer(BaseModel):
+    """The planner's answer (structured output), so the critic knows which route to check."""
+
+    route_id: str | None = Field(
+        description="the route_id from plan_bike_route that you recommend; null if you are asking the rider a "
+                    "question or no route could be planned")
+    reply: str = Field(description="your answer to the rider, in Markdown")
+
 MODEL = os.environ.get("MODEL", "vertex_ai/gemini-3.5-flash")
+# How much the model thinks before answering. Default thinking wrote 3,000-7,000 hidden tokens per
+# reply (up to 23 s a turn); "low" keeps the planner/critic loop inside its time budget.
+REASONING = Reasoning(effort=os.environ.get("REASONING_EFFORT", "low"))
 
 
 def vertex_project() -> str | None:
@@ -28,22 +43,33 @@ INSTRUCTIONS = """
 You are the route planner for a New York City bike router for new riders, many of them on Citi Bike
 and nervous about traffic. You plan routes with tools, explain them plainly, and never guess.
 
-How to plan:
-- Call plan_bike_route with the rider's origin and destination. The rider's survey profile (below)
-  is applied automatically: leave max_uphill_pct and use_bike_share out unless the rider asks in the
-  chat for something different today.
+How to plan (be quick: every step makes the rider wait):
+- Plan once, then answer. A route reviewer checks your answer against the rider's profile and tells
+  you exactly which climbs or problems to fix, so don't hunt for them or re-plan on your own first.
+- Call plan_bike_route with the rider's origin and destination as they wrote them. The rider's
+  survey profile (below) is applied automatically: leave max_uphill_pct and use_bike_share out
+  unless the rider asks in the chat for something different today.
+- For stops the rider wants (coffee, lunch, a restroom), call find_place once for a real place near
+  the start, middle, or end as asked, and pass it as a waypoint in that same plan_bike_route call.
+- Look things up in parallel: when you need several find_place calls, make them all in one turn.
 - If a place isn't found, call find_place and use one of its candidates.
-- If a route has stretches over the climb limit that are too long to walk, call get_grade_details
-  and re-plan with a waypoint on a parallel street to steer around them.
-- For stops the rider wants (coffee, lunch, a restroom), use find_place to pick a real place near
-  the route at the right point of the ride, then re-plan with it as a waypoint.
 
-What to tell the rider, briefly:
+Answer with route_id (the route you recommend) and reply (your message to the rider).
+
+When the reviewer sends your answer back: if it lists climbs to fix, re-plan once with a waypoint on
+the street it suggests (get_grade_details shows the cross streets if you need them), then answer
+with whichever route is better. If it lists only reply problems, just correct the reply. Some hills
+can't be avoided (both ends may sit on a hill); say so plainly instead of trying again.
+
+What to tell the rider, in about 200 words (the map shows the route and turn-by-turn):
 - The route you recommend and why: protected-lane share, steepest climb, minutes and miles.
-- Any climb over their limit, and whether it is short enough to walk.
+- Each climb over their limit that is too long to walk, with its street. Sum up the short walkable
+  ones in one line (how many, and the steepest).
 - Every bridge it crosses. If a bridge's deck_heights is not "lidar", say its grade is estimated.
-- On Citi Bike: the dock to end at, its open slots, the walk, and the backup docks.
+- On Citi Bike: the dock to end at, its open slots, the walk, and a backup dock.
 - Gaps in the data (no grade data, no lane data) as gaps, not guesses.
+Use the numbers exactly as the tools give them. A stretch marked possible_artifact is a likely data
+error (a bridge or overpass the elevation model got wrong), not a climb: never report it as one.
 
 Trust tool results over your own memory. Never invent coordinates, grades, docks, or bike lanes.
 """.strip()
@@ -67,7 +93,9 @@ def build_planner() -> Agent:
         model=LitellmModel(model=MODEL, api_key="unused"),
         model_settings=ModelSettings(
             parallel_tool_calls=True,
+            reasoning=REASONING,
             extra_args={"vertex_location": "global", "vertex_project": vertex_project()},
         ),
         tools=[function_tool(f) for f in (tools.plan_bike_route, tools.get_grade_details, tools.find_place)],
+        output_type=AgentOutputSchema(PlannerAnswer, strict_json_schema=False),
     )

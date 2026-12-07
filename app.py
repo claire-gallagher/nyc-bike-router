@@ -1,11 +1,12 @@
 import asyncio
 import json
+import time
 import uuid
 from pathlib import Path
 
 import uvicorn
 from dotenv import load_dotenv
-from agents import Runner, RunHooks, SQLiteSession, set_tracing_disabled
+from agents import RunHooks, SQLiteSession, set_tracing_disabled
 from agents.exceptions import MaxTurnsExceeded
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -19,14 +20,14 @@ import gpx  # noqa: E402
 import rider_profile  # noqa: E402
 from route_agents import profile_reader  # noqa: E402
 import tools  # noqa: E402  (reads keys from the environment)
+from route_agents import critic  # noqa: E402
 from route_agents.planner import build_planner  # noqa: E402
 
 # Traces upload to OpenAI by default, which needs an OpenAI key. We're on Gemini.
 set_tracing_disabled(True)
 
-MAX_TURNS = 30  # tool calls plus replies in one answer
-
-# TODO: replace the single planner with the planner/critic loop (route_agents/critic.py).
+# Every answer goes through the planner/critic loop: the planner proposes, the critic checks it
+# against the rider's profile, at most critic.MAX_ROUNDS planner runs per message.
 agent = build_planner()
 
 
@@ -75,6 +76,7 @@ class ChatResponse(BaseModel):
     response: str
     session_id: str
     tool_calls: list[dict]
+    reviews: list[critic.CriticVerdict] = []  # the critic's verdict on each round, in order
 
 
 @app.get("/")
@@ -87,12 +89,18 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
     session_id = request.session_id or str(uuid.uuid4())
     session = SQLiteSession(session_id, SESSIONS_DB)
     token = tools.PROFILE.set(request.profile)  # the tools fall back to it; reset when this request ends
+    reviews: list[critic.CriticVerdict] = []
+
+    async def emit(event: dict):
+        if hooks.events:
+            await hooks.events.put(event)
+
     try:
-        # The Runner is our run_agent() loop. The session loads and saves the history. The profile is
-        # the run context, so the planner's instructions describe this rider.
-        result = await Runner.run(agent, request.message, session=session, hooks=hooks, max_turns=MAX_TURNS,
-                                  context=request.profile)
-        response = result.final_output
+        # Planner and critic take turns. The session loads and saves the planner's history (the
+        # critic's feedback included). The profile is the run context, so the planner's
+        # instructions describe this rider.
+        response, reviews = await critic.plan_with_review(agent, request.message, session, hooks,
+                                                          request.profile, emit)
     except MaxTurnsExceeded:
         response = ("I checked a lot of routes without settling on an answer. Try narrowing it down: "
                     "a neighborhood, a start point, or a shorter distance.")
@@ -101,7 +109,7 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
         response = f"Model call failed: {type(e).__name__}: {str(e)[:300]}"
     finally:
         tools.PROFILE.reset(token)
-    return ChatResponse(response=response, session_id=session_id, tool_calls=hooks.tool_calls)
+    return ChatResponse(response=response, session_id=session_id, tool_calls=hooks.tool_calls, reviews=reviews)
 
 
 @app.post("/chat", response_model=ChatResponse)
@@ -111,19 +119,22 @@ async def chat(request: ChatRequest):
 
 @app.post("/chat/stream")
 async def chat_stream(request: ChatRequest):
-    """Like /chat, but streams one JSON object per line as the agent works: tool_start and
-    tool_end for each tool call, then a final "done" line carrying the same body /chat returns."""
+    """Like /chat, but streams one JSON object per line as the agents work: tool_start and
+    tool_end for each tool call, review for each critic verdict, then a final "done" line carrying
+    the same body /chat returns."""
     events: asyncio.Queue = asyncio.Queue()
 
     async def lines():
         task = asyncio.create_task(run_chat(request, RecordToolCalls(events)))
+        started = time.monotonic()
         while not (task.done() and events.empty()):
             try:
                 event = await asyncio.wait_for(events.get(), timeout=0.25)
             except asyncio.TimeoutError:
                 continue
+            event["t"] = round(time.monotonic() - started, 1)  # seconds since the request began
             yield json.dumps(event, default=str) + "\n"
-        yield json.dumps({"type": "done", **task.result().model_dump()}) + "\n"
+        yield json.dumps({"type": "done", **task.result().model_dump()}, default=str) + "\n"
 
     return StreamingResponse(lines(), media_type="application/x-ndjson")
 

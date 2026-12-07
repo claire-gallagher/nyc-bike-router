@@ -13,7 +13,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import app  # noqa: E402
-from agents import Runner, SQLiteSession  # noqa: E402
+from agents import SQLiteSession  # noqa: E402
+from route_agents import critic  # noqa: E402
 
 
 class CountTurns(app.RecordToolCalls):
@@ -32,7 +33,10 @@ async def ask(session, message):
     start = time.time()
     print(f"\n>>> {message}")
     try:
-        reply = (await Runner.run(app.agent, message, session=session, hooks=hooks, max_turns=app.MAX_TURNS)).final_output
+        reply, verdicts = await critic.plan_with_review(app.agent, message, session, hooks, None)
+        for n, v in enumerate(verdicts, 1):
+            print(f"  [critic round {n}] {'accept' if v.accept else 'send back'}: "
+                  + "; ".join(f"{i.severity} {i.kind} at {i.where}" for i in v.issues))
     except Exception as e:  # show the calls that happened before the failure
         reply = f"[run failed: {type(e).__name__}: {e}]"
     for call in hooks.tool_calls:
