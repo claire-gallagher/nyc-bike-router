@@ -4,6 +4,9 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>NYC Bike Router</title>
+        <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%9A%B2%3C/text%3E%3C/svg%3E" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:ital,wght@1,800&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" />
         <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
         <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
         <script src="https://cdn.jsdelivr.net/npm/marked@12/marked.min.js"></script>
@@ -21,121 +24,303 @@
                 --over: #dc2626;
                 --over-up: #7c3aed;
                 --nodata: #98a2b3;
+                /* Headers: a slanted, squared sporty face (OFL, Google Fonts); body text stays system-ui */
+                --display: "Saira", system-ui, sans-serif;
+                /* Body: a typewriter-style mono (OFL, Google Fonts) */
+                --body: "Space Mono", ui-monospace, monospace;
             }
             * {
                 box-sizing: border-box;
                 margin: 0;
                 padding: 0;
             }
+            [hidden] {
+                display: none !important; /* class rules like .nav { display: flex } must not override hidden */
+            }
+            button,
+            input,
+            textarea,
+            select {
+                font-family: inherit; /* form controls don't inherit the page font by default */
+            }
             html,
             body {
                 height: 100%;
+                overflow: hidden;
             }
             body {
-                font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+                font-family: var(--body);
+                font-size: 15px;
                 color: var(--ink);
-                background: var(--bg);
-                display: flex;
-                flex-direction: column;
+                background: #eef0f2;
             }
 
-            /* --- Header --- */
-            header {
-                padding: 14px 20px;
-                background: var(--panel);
-                border-bottom: 1px solid var(--line);
+            /* --- The map is the page; everything else floats on it --- */
+            #map {
+                position: fixed;
+                inset: 0;
+                z-index: 0;
+            }
+
+            /* --- Survey: one floating card per question --- */
+            #survey {
+                position: fixed;
+                inset: 0;
+                z-index: 700;
                 display: flex;
-                flex-wrap: wrap;
-                gap: 8px 24px;
+                flex-direction: column;
                 align-items: center;
+                justify-content: center;
+                gap: 14px;
+                pointer-events: none; /* the map stays draggable around the card */
             }
-            .brand h1 {
-                font-size: 1.2rem;
-                letter-spacing: -0.01em;
+            #survey[hidden] {
+                display: none;
             }
-            .brand p {
-                font-size: 0.85rem;
+            .card {
+                pointer-events: auto;
+                width: min(440px, calc(100vw - 32px));
+                background: rgba(255, 255, 255, 0.94);
+                border: 2px solid #8f949b;
+                border-radius: 16px;
+                box-shadow: 0 8px 30px rgba(29, 36, 51, 0.12);
+                padding: 22px 24px;
+                backdrop-filter: blur(6px);
+            }
+            .card[hidden] {
+                display: none;
+            }
+            .card.landing {
+                width: auto;
+                padding: 0;
+                border-radius: 14px;
+            }
+            .card.landing button {
+                font-family: var(--display);
+                font-style: italic;
+                font-weight: 800;
+                font-size: 2rem;
+                text-transform: uppercase;
+                letter-spacing: 0.01em;
+                padding: 22px 56px;
+                border: none;
+                background: none;
+                cursor: pointer;
+                color: var(--ink);
+                border-radius: 14px;
+            }
+            .card.landing button:hover {
+                background: rgba(37, 99, 235, 0.05);
+            }
+            .card h2 {
+                font-family: var(--display);
+                font-style: italic;
+                font-size: 1.4rem;
+                font-weight: 800;
+                line-height: 1.15;
+            }
+            .card .hint {
                 color: var(--muted);
-                max-width: 560px;
+                font-size: 0.85rem;
+                margin-top: 4px;
                 line-height: 1.4;
             }
-            .examples {
-                display: flex;
-                flex-wrap: wrap;
-                gap: 6px;
-                flex: 1;
-                justify-content: flex-end;
-            }
-            .examples button {
-                font: inherit;
-                font-size: 0.8rem;
-                padding: 6px 10px;
-                border: 1px solid var(--line);
-                border-radius: 999px;
-                background: var(--bg);
-                color: var(--ink);
-                cursor: pointer;
-                text-align: left;
-            }
-            .examples button:hover {
-                border-color: var(--accent);
-                color: var(--accent);
-            }
-
-            /* --- Layout: chat left, map right; stacked on narrow screens --- */
-            main {
-                flex: 1;
-                min-height: 0;
-                display: grid;
-                grid-template-columns: minmax(340px, 460px) 1fr;
-            }
-            #chat {
+            .card .body {
+                margin-top: 16px;
                 display: flex;
                 flex-direction: column;
-                min-height: 0;
-                background: var(--panel);
-                border-right: 1px solid var(--line);
+                gap: 10px;
             }
-            #map-wrap {
-                position: relative;
-                min-height: 0;
+            .card label.field {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                font-size: 0.8rem;
+                color: var(--muted);
             }
-            #map {
-                position: absolute;
-                inset: 0;
+            .card input[type="text"],
+            .card textarea {
+                font: inherit;
+                font-size: 0.95rem;
+                color: var(--ink);
+                padding: 10px 12px;
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                background: #fff;
+                outline: none;
+                resize: none;
             }
-            /* Mute the basemap so only the route carries color (OSM draws avenues orange). */
-            #map .leaflet-tile-pane {
-                filter: grayscale(1) brightness(1.04) contrast(0.92);
+            .card input[type="text"]:focus,
+            .card textarea:focus {
+                border-color: var(--accent);
+            }
+            .choices {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+            }
+            .choice {
+                font: inherit;
+                padding: 16px 10px;
+                border: 1.5px solid var(--line);
+                border-radius: 12px;
+                background: #fff;
+                cursor: pointer;
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 4px;
+            }
+            .choice .big {
+                font-size: 1.5rem;
+            }
+            .choice small {
+                color: var(--muted);
+                font-size: 0.75rem;
+            }
+            .choice.selected {
+                border-color: var(--accent);
+                box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+            }
+            .scale input[type="range"] {
+                width: 100%;
+                accent-color: var(--accent);
+            }
+            .scale .ends {
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.78rem;
+                color: var(--muted);
+            }
+            .scale .value {
+                text-align: center;
+                font-family: var(--display);
+                font-style: italic;
+                font-size: 2.4rem;
+                font-weight: 800;
+                line-height: 1.1;
+            }
+            .nav {
+                margin-top: 18px;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            .nav #next-btn {
+                margin-left: auto; /* stays right even when Back is hidden on the first question */
+            }
+            .nav button {
+                font: inherit;
+                font-size: 0.9rem;
+                padding: 9px 18px;
+                border-radius: 10px;
+                cursor: pointer;
+                border: 1px solid var(--line);
+                background: #fff;
+                color: var(--ink);
+            }
+            .nav button.primary {
+                background: var(--ink);
+                border-color: var(--ink);
+                color: #fff;
+            }
+            .nav button:disabled {
+                opacity: 0.4;
+                cursor: default;
+            }
+            .nav .back[hidden] {
+                visibility: hidden;
+                display: inline-block;
+            }
+            .card .error {
+                color: var(--over);
+                font-size: 0.82rem;
+            }
+            .dots {
+                display: flex;
+                gap: 9px;
+                pointer-events: auto;
+            }
+            .dots span {
+                width: 11px;
+                height: 11px;
+                border-radius: 50%;
+                border: 1.5px solid #5f646b;
+                background: rgba(255, 255, 255, 0.7);
+            }
+            .dots span.done {
+                background: #5f646b;
+            }
+            .dots span.current {
+                background: var(--ink);
+                border-color: var(--ink);
+                transform: scale(1.15);
+            }
+
+            /* --- Results: a floating panel on the left --- */
+            #panel {
+                position: fixed;
+                top: 16px;
+                left: 16px;
+                bottom: 16px;
+                width: min(440px, calc(100vw - 32px));
+                z-index: 650;
+                display: flex;
+                flex-direction: column;
+                background: rgba(255, 255, 255, 0.95);
+                border: 2px solid #8f949b;
+                border-radius: 16px;
+                box-shadow: 0 8px 30px rgba(29, 36, 51, 0.12);
+                backdrop-filter: blur(6px);
+                overflow: hidden;
+            }
+            #panel[hidden] {
+                display: none;
+            }
+            .profile-bar {
+                padding: 12px 16px;
+                border-bottom: 1px solid var(--line);
+                display: flex;
+                gap: 10px;
+                align-items: flex-start;
+            }
+            .profile-bar .tags {
+                flex: 1;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 5px;
+            }
+            .profile-bar .tag {
+                font-size: 0.75rem;
+                padding: 3px 9px;
+                border-radius: 999px;
+                background: var(--bg);
+                border: 1px solid var(--line);
+            }
+            .profile-bar .note {
+                flex-basis: 100%;
+                font-size: 0.8rem;
+                color: var(--muted);
+                line-height: 1.4;
+                margin-top: 2px;
+            }
+            .profile-bar button {
+                font: inherit;
+                font-size: 0.8rem;
+                padding: 5px 10px;
+                border-radius: 8px;
+                border: 1px solid var(--line);
+                background: #fff;
+                cursor: pointer;
             }
             @media (max-width: 800px) {
-                main {
-                    grid-template-columns: 1fr;
-                    grid-template-rows: 42vh 1fr;
-                }
-                #map-wrap {
-                    order: -1;
-                }
-                #chat {
-                    border-right: none;
-                    border-top: 1px solid var(--line);
-                }
-                /* Keep the header short so the map and chat get the screen. */
-                header {
-                    padding: 10px 12px;
-                }
-                .brand p {
-                    display: none;
-                }
-                .examples {
-                    flex: 0 0 100%; /* own row under the title, scrolls sideways */
-                    flex-wrap: nowrap;
-                    overflow-x: auto;
-                    justify-content: flex-start;
-                }
-                .examples button {
-                    flex: none;
-                    white-space: nowrap;
+                #panel {
+                    top: auto;
+                    left: 8px;
+                    right: 8px;
+                    bottom: 8px;
+                    width: auto;
+                    height: 55vh;
                 }
             }
 
@@ -386,7 +571,7 @@
 
             /* Map legend */
             .legend {
-                position: absolute;
+                position: fixed;
                 right: 10px;
                 bottom: 24px;
                 z-index: 500;
@@ -396,6 +581,9 @@
                 padding: 8px 10px;
                 font-size: 0.75rem;
                 line-height: 1.6;
+            }
+            body:not(.planning) .legend {
+                display: none; /* nothing to explain until a route is on the map */
             }
             .legend summary {
                 padding: 0;
@@ -421,7 +609,8 @@
                 margin-top: 0;
             }
             #map-empty {
-                position: absolute;
+                display: none;
+                position: fixed;
                 top: 12px;
                 left: 50%;
                 transform: translateX(-50%);
@@ -437,61 +626,103 @@
         </style>
     </head>
     <body>
-        <header>
-            <div class="brand">
-                <h1>🚲 NYC Bike Router</h1>
-                <p>
-                    Bike routes across all five boroughs, planned around your answers to a short survey.
-                    Every stretch is graded for hills and checked against NYC DOT's bike map, so you can see why a route was chosen.
-                </p>
-            </div>
-            <div class="examples">
-                <!-- TODO: replace with the survey form; these are placeholder prompts. -->
-                <button data-prompt="I'm a new rider. What's a safe way to bike from Columbia University to Grand Army Plaza in Brooklyn?">
-                    Columbia → Grand Army Plaza
-                </button>
-                <button data-prompt="Find me a route from Astoria Park to Long Island City that stays on protected lanes. Hills 1/5, speed 2/5, scenery 4/5.">
-                    Astoria Park → Long Island City
-                </button>
-            </div>
-        </header>
+        <div id="map"></div>
+        <div id="map-empty"></div>
 
-        <main>
-            <section id="chat">
-                <div id="messages">
-                    <div class="welcome">
-                        Tell me where you want to ride and score three things from 1 to 5 (3 if you don't mind):
-                        <strong>hills</strong> (1 flat, 5 bring it on), <strong>speed</strong> (1 I have all day, 5 running late)
-                        and <strong>scenery</strong> (1 don't care, 5 I need to touch grass). I'll find routes, check every climb, and
-                        show them on the map: <strong>green</strong> is flat or downhill, <strong>yellow</strong> is a gentle climb,
-                        <strong>purple</strong> is a climb steeper than your limit (descents don't count). Plans take 20–40 seconds.
-                    </div>
-                </div>
-                <div id="input-area">
-                    <textarea id="user-input" rows="2" placeholder="Where do you want to ride?"></textarea>
-                    <button id="send-btn">Send</button>
-                    <button id="clear-btn" title="Start a new conversation">New</button>
-                </div>
-            </section>
+        <!-- Survey: one card per question, floating over the map. -->
+        <div id="survey">
+            <div class="card landing" data-step="0">
+                <button id="start-btn">Let's Ride</button>
+            </div>
 
-            <section id="map-wrap">
-                <div id="map"></div>
-                <div id="map-empty">Routes appear here</div>
-                <details class="legend" id="legend" open>
-                    <summary>Legend</summary>
-                    <div class="title">Grade</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#16a34a" stroke-width="5" /></svg>flat (under 2%)</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#f59e0b" stroke-width="5" /></svg>gentle (2% to your limit)</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#7c3aed" stroke-width="5" /></svg>uphill, over your limit</div>
-                    <div class="row"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M13 13 L7 3 L13 6 L19 3 Z" fill="#1d2433" /></svg>arrow points down the slope</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#98a2b3" stroke-width="5" /></svg>no grade data</div>
-                    <div class="title">Bike lane</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1d2433" stroke-width="6" /></svg>protected</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1d2433" stroke-width="3" /></svg>painted or shared</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1d2433" stroke-width="3" stroke-dasharray="4 3" /></svg>no bike lane</div>
-                </details>
-            </section>
-        </main>
+            <div class="card" data-step="1" hidden>
+                <h2>Where are you riding?</h2>
+                <p class="hint">A street address, an intersection, or a place name. All five boroughs.</p>
+                <div class="body">
+                    <label class="field">From<input type="text" id="q-origin" placeholder="e.g. Columbia University" autocomplete="off" /></label>
+                    <label class="field">To<input type="text" id="q-destination" placeholder="e.g. Grand Army Plaza, Brooklyn" autocomplete="off" /></label>
+                </div>
+            </div>
+
+            <div class="card" data-step="2" hidden>
+                <h2>What are you riding?</h2>
+                <div class="body choices">
+                    <button class="choice selected" data-bike="citibike"><span class="big">🚲</span>Citi Bike<small>I'll end at a dock with open slots</small></button>
+                    <button class="choice" data-bike="own"><span class="big">🔒</span>My own bike<small>No docks needed</small></button>
+                </div>
+            </div>
+
+            <div class="card" data-step="3" hidden>
+                <h2>How hilly can it be?</h2>
+                <div class="body scale">
+                    <div class="value" id="v-elevation">3</div>
+                    <input type="range" min="1" max="5" step="1" value="3" id="q-elevation" />
+                    <div class="ends"><span>1 · flat</span><span>5 · bring it on</span></div>
+                </div>
+            </div>
+
+            <div class="card" data-step="4" hidden>
+                <h2>How much does getting there fast matter?</h2>
+                <div class="body scale">
+                    <div class="value" id="v-speed">3</div>
+                    <input type="range" min="1" max="5" step="1" value="3" id="q-speed" />
+                    <div class="ends"><span>1 · I have all day</span><span>5 · running late</span></div>
+                </div>
+            </div>
+
+            <div class="card" data-step="5" hidden>
+                <h2>Do you want a scenic ride?</h2>
+                <p class="hint">More trees, parks, and quiet side streets away from big avenues.</p>
+                <div class="body scale">
+                    <div class="value" id="v-scenery">3</div>
+                    <input type="range" min="1" max="5" step="1" value="3" id="q-scenery" />
+                    <div class="ends"><span>1 · couldn't care less</span><span>5 · I need to touch grass</span></div>
+                </div>
+            </div>
+
+            <div class="card" data-step="6" hidden>
+                <h2>Anything else about today's ride?</h2>
+                <p class="hint">Optional. A coffee stop, a sore knee, riding with a kid, an errand on the way.</p>
+                <div class="body">
+                    <textarea id="q-notes" rows="3" placeholder="Add any other notes about your ride today..."></textarea>
+                    <div class="error" id="survey-error" hidden></div>
+                </div>
+            </div>
+
+            <div class="nav" id="survey-nav">
+                <button class="back" id="back-btn">Back</button>
+                <button class="primary" id="next-btn">Next</button>
+            </div>
+            <div class="dots" id="dots"></div>
+        </div>
+
+        <!-- Results: profile, the planner's reply, routes, and follow-up questions. -->
+        <section id="panel" hidden>
+            <div class="profile-bar">
+                <div class="tags" id="profile-tags"></div>
+                <button id="edit-btn" title="Change your answers">Edit</button>
+            </div>
+            <div id="messages"></div>
+            <div id="input-area">
+                <textarea id="user-input" rows="2" placeholder="Ask for changes, e.g. avoid the bridge, add a coffee stop"></textarea>
+                <button id="send-btn">Send</button>
+                <button id="clear-btn" title="Start over">New</button>
+            </div>
+        </section>
+
+        <details class="legend" id="legend" open>
+            <summary>Legend</summary>
+            <div class="title">Grade</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#16a34a" stroke-width="5" /></svg>flat (under 2%)</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#f59e0b" stroke-width="5" /></svg>gentle (2% to your limit)</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#7c3aed" stroke-width="5" /></svg>uphill, over your limit</div>
+            <div class="row"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M13 13 L7 3 L13 6 L19 3 Z" fill="#1d2433" /></svg>arrow points down the slope</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#98a2b3" stroke-width="5" /></svg>no grade data</div>
+            <div class="title">Bike lane</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1d2433" stroke-width="6" /></svg>protected</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1d2433" stroke-width="3" /></svg>painted or shared</div>
+            <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#1d2433" stroke-width="3" stroke-dasharray="4 3" /></svg>no bike lane</div>
+        </details>
 
         <script>
             const messages = document.getElementById("messages");
@@ -502,10 +733,15 @@
             let sessionId = null;
 
             // --- Map ---
-            const map = L.map("map", { zoomControl: true }).setView([40.7128, -73.95], 11);
-            L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
-                maxZoom: 19,
-                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            const map = L.map("map", { zoomControl: false }).setView([40.74, -73.93], 12);
+            L.control.zoom({ position: "topright" }).addTo(map);
+            // Stadia Maps Alidade Smooth. Works on localhost without a key; the deployed domain must be
+            // added in the Stadia dashboard (domain auth), so no key is exposed in the page.
+            L.tileLayer("https://tiles.stadiamaps.com/tiles/alidade_smooth/{z}/{x}/{y}{r}.png", {
+                maxZoom: 20,
+                attribution:
+                    '&copy; <a href="https://stadiamaps.com/">Stadia Maps</a> &copy; <a href="https://openmaptiles.org/">OpenMapTiles</a> ' +
+                    '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
             }).addTo(map);
             let routeLayer = null;
             // On a phone the legend would cover the map; start it collapsed there.
@@ -584,6 +820,16 @@
                         if (p.grade_class === "over_up") slopeArrow(f).addTo(routeLayer);
                     },
                 }).addTo(routeLayer);
+                // Citi Bike trips: dashed walking legs to and from the docks, and a marker on each dock.
+                for (const w of geojson.properties.walks || []) {
+                    L.polyline(w.coords.map(([lng, lat]) => [lat, lng]), { color: "#667085", weight: 3, dashArray: "4 6" })
+                        .bindTooltip(w.kind === "to_start_dock" ? "Walk to the dock" : "Walk from the dock", { sticky: true })
+                        .addTo(routeLayer);
+                }
+                for (const d of geojson.properties.docks || []) {
+                    L.circleMarker([d.lat, d.lng], { radius: 6, color: "#fff", weight: 2, fillColor: "#0066cc", fillOpacity: 1 })
+                        .bindTooltip(d.name).addTo(routeLayer);
+                }
                 const stops = geojson.properties.stops;
                 const start = stops[0], end = stops[stops.length - 1];
                 const loop = Math.abs(start.lat - end.lat) < 1e-5 && Math.abs(start.lng - end.lng) < 1e-5;
@@ -833,7 +1079,7 @@
                     const res = await fetch("/chat/stream", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ message: text, session_id: sessionId }),
+                        body: JSON.stringify({ message: text, session_id: sessionId, profile: currentProfile }),
                     });
                     for await (const event of streamEvents(res)) {
                         if (event.type === "tool_start") panel.start(event);
@@ -864,17 +1110,131 @@
                     send();
                 }
             });
-            document.querySelectorAll(".examples button").forEach((b) => b.addEventListener("click", () => send(b.dataset.prompt)));
             clearBtn.addEventListener("click", async () => {
                 if (sessionId) await fetch("/clear?session_id=" + encodeURIComponent(sessionId), { method: "POST" });
                 sessionId = null;
+                currentProfile = null;
                 messages.replaceChildren();
                 if (routeLayer) routeLayer.remove();
-                mapEmpty.textContent = "Routes appear here";
-                mapEmpty.style.display = "block";
-                addMessage("assistant", "New conversation. Where do you want to ride?");
+                document.getElementById("panel").hidden = true;
+                document.body.classList.remove("planning");
+                showStep(0);
             });
-            userInput.focus();
+
+            // --- Survey ---
+            // One card per question. Answers go to POST /profile (scores to numbers in code, notes to the
+            // model as structured output); the profile then rides along with every chat message.
+            let currentProfile = null;
+            const STEPS = 6;
+            const cards = [...document.querySelectorAll("#survey .card[data-step]")];
+            const nav = document.getElementById("survey-nav");
+            const backBtn = document.getElementById("back-btn");
+            const nextBtn = document.getElementById("next-btn");
+            const dots = document.getElementById("dots");
+            const surveyError = document.getElementById("survey-error");
+            const answers = { use_bike_share: true };
+            let step = 0;
+
+            for (let i = 0; i < STEPS; i++) dots.appendChild(el("span"));
+
+            function showStep(n) {
+                step = n;
+                document.getElementById("survey").hidden = false;
+                cards.forEach((c) => (c.hidden = Number(c.dataset.step) !== n));
+                const card = cards.find((c) => Number(c.dataset.step) === n);
+                if (n > 0) card.appendChild(nav); // the Back/Next row lives in the current card
+                nav.hidden = n === 0;
+                backBtn.hidden = n <= 1;
+                nextBtn.textContent = n === STEPS ? "Plan my ride" : "Next";
+                [...dots.children].forEach((d, i) => {
+                    d.className = i + 1 < n ? "done" : i + 1 === n ? "current" : "";
+                });
+                validate();
+                card.querySelector("input[type=text], textarea, input[type=range]")?.focus();
+            }
+
+            function validate() {
+                const ok = step !== 1 || (val("q-origin") && val("q-destination"));
+                nextBtn.disabled = !ok;
+            }
+
+            function val(id) {
+                return document.getElementById(id).value.trim();
+            }
+
+            document.getElementById("start-btn").addEventListener("click", () => showStep(1));
+            backBtn.addEventListener("click", () => showStep(Math.max(1, step - 1)));
+            nextBtn.addEventListener("click", () => (step === STEPS ? submitSurvey() : showStep(step + 1)));
+            ["q-origin", "q-destination"].forEach((id) => document.getElementById(id).addEventListener("input", validate));
+            document.getElementById("survey").addEventListener("keydown", (e) => {
+                if (e.key === "Enter" && !e.shiftKey && step > 0 && !nextBtn.disabled) {
+                    e.preventDefault();
+                    nextBtn.click();
+                }
+            });
+            document.querySelectorAll(".choice").forEach((b) =>
+                b.addEventListener("click", () => {
+                    document.querySelectorAll(".choice").forEach((c) => c.classList.toggle("selected", c === b));
+                    answers.use_bike_share = b.dataset.bike === "citibike";
+                }),
+            );
+            ["elevation", "speed", "scenery"].forEach((k) => {
+                const input = document.getElementById("q-" + k);
+                input.addEventListener("input", () => (document.getElementById("v-" + k).textContent = input.value));
+            });
+
+            async function submitSurvey() {
+                nextBtn.disabled = true;
+                nextBtn.textContent = "Reading your answers…";
+                surveyError.hidden = true;
+                const body = {
+                    ...answers,
+                    destination: val("q-destination"),
+                    elevation: Number(document.getElementById("q-elevation").value),
+                    speed: Number(document.getElementById("q-speed").value),
+                    scenery: Number(document.getElementById("q-scenery").value),
+                    notes: val("q-notes"),
+                };
+                let result;
+                try {
+                    const res = await fetch("/profile", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify(body),
+                    });
+                    if (!res.ok) throw new Error("HTTP " + res.status);
+                    result = await res.json();
+                } catch (e) {
+                    surveyError.textContent = "Couldn't save your answers (" + e.message + "). Try again.";
+                    surveyError.hidden = false;
+                    showStep(STEPS);
+                    return;
+                }
+                currentProfile = result.profile;
+                renderProfile(result, body);
+                document.getElementById("survey").hidden = true;
+                document.getElementById("panel").hidden = false;
+                document.body.classList.add("planning");
+                send("Plan a bike route from " + val("q-origin") + " to " + body.destination + ".");
+            }
+
+            function renderProfile(result, body) {
+                const p = result.profile;
+                const tags = document.getElementById("profile-tags");
+                tags.replaceChildren();
+                const add = (text) => tags.appendChild(el("span", "tag", text));
+                add(val("q-origin") + " → " + body.destination);
+                add(p.use_bike_share ? "Citi Bike" : "Own bike");
+                add("climbs ≤ " + p.max_uphill_pct + "%");
+                add("speed " + body.speed + "/5");
+                add("scenery " + body.scenery + "/5");
+                for (const s of p.stops || []) add("stop: " + s.query);
+                if (result.tweaks && result.tweaks.explanation) tags.appendChild(el("div", "note", result.tweaks.explanation));
+                if (result.notes_error) tags.appendChild(el("div", "note", "Couldn't read your notes, so the plan uses your scores only."));
+            }
+
+            document.getElementById("edit-btn").addEventListener("click", () => showStep(1));
+            showStep(0);
         </script>
     </body>
 </html>
