@@ -46,3 +46,40 @@ def test_missing_raster_fails_loudly(monkeypatch, tmp_path):
     monkeypatch.setattr(elevation, "_dem", None)
     with pytest.raises(RuntimeError, match="prep_elevation"):
         elevation.get_elevations([CENTER])
+
+
+def _tile(path, left, top, data, res=1 / 10800):
+    """A synthetic lat/lng tile like the USGS ones: NAD83, 1/3 arc-second pixels, -999999 no-data."""
+    with rasterio.open(path, "w", driver="GTiff", width=data.shape[1], height=data.shape[0], count=1,
+                       dtype="float32", crs="EPSG:4269", transform=from_origin(left, top, res, res),
+                       nodata=-999999) as d:
+        d.write(data, 1)
+    return str(path)
+
+
+def test_prep_clips_and_merges_tiles(tmp_path):
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("prep_elevation", "scripts/prep_elevation.py")
+    prep = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(prep)
+
+    res = 1 / 10800
+    west = np.full((100, 100), 10.0, dtype="float32")
+    east = np.full((100, 100), 20.0, dtype="float32")
+    east[0, 0] = -999999  # a no-data pixel
+    a = _tile(tmp_path / "w.tif", -74.0 - 100 * res, 40.8, west)
+    b = _tile(tmp_path / "e.tif", -74.0, 40.8, east)
+    bbox = {"min_lng": -74.0 - 50 * res, "min_lat": 40.8 - 80 * res, "max_lng": -74.0 + 50 * res, "max_lat": 40.8}
+    out = tmp_path / "out" / "dem.tif"
+
+    summary = prep.clip_and_merge([a, b], bbox, out)
+
+    assert summary["size_px"] == (100, 80)
+    assert (summary["min_m"], summary["max_m"]) == (10.0, 20.0)
+    dem = Dem(str(out))
+    lat = 40.8 - 40 * res
+    w, e = dem.sample([(lat, -74.0 - 25 * res), (lat, -74.0 + 25 * res)])
+    assert (w, e) == (pytest.approx(10.0), pytest.approx(20.0))
+    [hole] = dem.sample([(40.8 - 0.5 * res, -74.0 + 0.5 * res)])
+    assert hole is None  # USGS no-data comes through as missing, not -999999
+    assert not out.with_suffix(".partial.tif").exists()

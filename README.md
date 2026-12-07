@@ -27,7 +27,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 
 | Feature | Where | Status |
 |---|---|---|
-| USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | stub (prep) |
+| USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | works (bridges not yet smoothed) |
 | Bridge smoothing (bare-earth models drop bridges) | `bridges.py` | stub (smoothing written, OSM bridge lookup TODO) |
 | NYC DOT lanes with OpenStreetMap fallback | `bike_lanes.py`, `osm_lanes.py` | DOT works; OSM stub |
 | Citi Bike dock lookup (live GBFS) | `citibike.py` | stub |
@@ -44,7 +44,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 | Landmarks | Stadia Maps geocoding (Pelias) |
 | Addresses, intersections | [NYC Geoclient v2](https://api-portal.nyc.gov/) (NYC Department of City Planning) |
 | Bike facilities | NYC DOT, [New York City Bike Routes](https://data.cityofnewyork.us/dataset/New-York-City-Bike-Routes/mzxg-pwib); OSM cycleway tags as fallback (planned) |
-| Elevation | [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) 1/3 arc-second DEM (planned) |
+| Elevation | [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) 1/3 arc-second DEM |
 | Bike share | Citi Bike [GBFS](https://gbfs.org/) feed (planned) |
 
 ## Running locally
@@ -53,7 +53,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
    - `STADIA_API_KEY` from [Stadia Maps](https://client.stadiamaps.com/signup/)
    - `NYC_GEOCLIENT_KEY` from the [NYC API Portal](https://api-portal.nyc.gov/): subscribe to *Geoclient v2 User*
 2. Sign in for Gemini on Vertex AI: `gcloud auth application-default login`
-3. Build `data/`: `uv run scripts/prep_data.py` (the elevation step is a stub for now)
+3. Build `data/`: `uv run scripts/prep_data.py`
 4. Check the keys and data: `uv run scripts/smoke.py`
 5. Start the app with `uv run app.py`, then open http://localhost:8000
 

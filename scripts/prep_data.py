@@ -1,6 +1,6 @@
 """Build everything in data/ in order. Run once: uv run scripts/prep_data.py
 
-  1. prep_elevation.py   USGS 3DEP 10 m elevation for the five boroughs (stub)
+  1. prep_elevation.py   USGS 3DEP 10 m elevation for the five boroughs (~60 MB, about a minute)
   2. prep_bike_lanes.py  NYC DOT bike facilities, all boroughs
 
 TODO, as the features land: prep_bridges.py (OSM bridge spans), prep_osm_lanes.py (OSM fallback).
