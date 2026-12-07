@@ -102,7 +102,6 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 
 ## Known limitations
 
-- **Central Park West lane direction.** DOT's bike route file marks the CPW protected lane as one-way in the direction its segments are drawn (northbound). The app trusts DOT's direction fields, so a southbound ride on CPW is counted as having no lane. If the lane actually runs the other way, the file is wrong for CPW. Other avenues checked (1st, 2nd, 8th, 9th) match their real direction. We report this rather than patch one street by hand.
 - **Bare place names.** Stadia's geocoder finds nothing for some short names, such as plain "Union Square". The planner then asks for a borough or a nearby street. Borough and city centroids are never used as trip endpoints.
 - **Response time.** Gemini on Vertex AI varies: most answers take 30 to 90 seconds, and revision rounds stop at a 150 s budget.
 - **Bridges** use a straight ramp between the two ends of each bridge, labeled "estimated" in the route and its GPX warnings (see the table above).
