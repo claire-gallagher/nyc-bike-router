@@ -2,7 +2,7 @@
 
 Capstone project: a bike route planner for new riders in all five boroughs of New York City. The rider answers a short survey, a planner agent proposes routes, a critic agent checks them against the rider's profile, and the rider approves a route before downloading it as a GPX file for their navigation app.
 
-**Deployed app:** _URL added once the Cloud Run deploy is live._
+**Deployed app:** https://nyc-bike-router-git-2kjr74cbla-ue.a.run.app (sign in with a Columbia Google account)
 
 The trip it plans: find a bike near the start in the Citi Bike app (or bring your own), ride the route that best fits your survey, dock near the destination where there are open slots, then walk the rest. Staten Island has no Citi Bike, so routes there are own-bike only.
 
