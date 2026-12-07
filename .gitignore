@@ -1,0 +1,25 @@
+# Virtual environment. uv recreates it from pyproject.toml + uv.lock.
+.venv/
+
+# Python bytecode
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Local secrets and config. Commit .env.example instead, never .env.
+.env
+.env.*
+!.env.example
+
+# Session history the app writes at runtime
+conversations.db*
+
+# macOS
+.DS_Store
+
+# Prepared data (elevation rasters, lane files, eval references): too big for git.
+# Built by scripts/prep_data.py; on Cloud Run it is mounted from a Cloud Storage bucket.
+data/
+
+# GPX files written during local testing
+*.gpx

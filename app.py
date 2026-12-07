@@ -1,0 +1,171 @@
+import asyncio
+import json
+import uuid
+from pathlib import Path
+
+import uvicorn
+from dotenv import load_dotenv
+from agents import Runner, RunHooks, SQLiteSession, set_tracing_disabled
+from agents.exceptions import MaxTurnsExceeded
+from fastapi import FastAPI, HTTPException
+from fastapi.responses import FileResponse, Response, StreamingResponse
+from pydantic import BaseModel
+
+# Read STADIA_API_KEY and NYC_GEOCLIENT_KEY from .env when running locally.
+# Adapted from Project 1 (rollerblade-router): same FastAPI shell, streaming, and session store.
+load_dotenv()
+
+import gpx  # noqa: E402
+import rider_profile  # noqa: E402
+import tools  # noqa: E402  (reads keys from the environment)
+from route_agents.planner import build_planner  # noqa: E402
+
+# Traces upload to OpenAI by default, which needs an OpenAI key. We're on Gemini.
+set_tracing_disabled(True)
+
+MAX_TURNS = 30  # tool calls plus replies in one answer
+
+# TODO: replace the single planner with the planner/critic loop (route_agents/critic.py).
+agent = build_planner()
+
+
+class RecordToolCalls(RunHooks):
+    """Watches the run and records each tool call, for the page to show.
+
+    Make a new one per request: it holds this run's calls. Given a queue, it also reports each call
+    as it starts and ends, so the page can show them while the agent is still working.
+    """
+
+    def __init__(self, events: asyncio.Queue | None = None):
+        self.tool_calls = []
+        self.events = events
+
+    async def on_tool_start(self, context, agent, tool):
+        if self.events:
+            # For a function tool, context is a ToolContext: it carries the call's id and arguments.
+            await self.events.put({"type": "tool_start", "id": context.tool_call_id, "name": tool.name,
+                                   "args": json.loads(context.tool_arguments)})
+
+    async def on_tool_end(self, context, agent, tool, result):
+        call = {"name": tool.name, "args": json.loads(context.tool_arguments), "result": result}
+        self.tool_calls.append(call)
+        if self.events:
+            await self.events.put({"type": "tool_end", "id": context.tool_call_id, **call})
+
+
+# --- Session Store ---
+
+# Every session lives in one SQLite file. On Cloud Run the filesystem is in memory, so this
+# lasts as long as the instance. Planned routes live in tools.ROUTES, also in memory.
+SESSIONS_DB = "conversations.db"
+
+# --- FastAPI App ---
+
+app = FastAPI()
+
+
+class ChatRequest(BaseModel):
+    message: str
+    session_id: str | None = None
+
+
+class ChatResponse(BaseModel):
+    response: str
+    session_id: str
+    tool_calls: list[dict]
+
+
+@app.get("/")
+def index():
+    return FileResponse(Path(__file__).parent / "index.html")
+
+
+async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse:
+    # Get or create the session. A new SQLiteSession on the same file sees the same history.
+    session_id = request.session_id or str(uuid.uuid4())
+    session = SQLiteSession(session_id, SESSIONS_DB)
+    try:
+        # The Runner is our run_agent() loop. The session loads and saves the history.
+        result = await Runner.run(agent, request.message, session=session, hooks=hooks, max_turns=MAX_TURNS)
+        response = result.final_output
+    except MaxTurnsExceeded:
+        response = ("I checked a lot of routes without settling on an answer. Try narrowing it down: "
+                    "a neighborhood, a start point, or a shorter distance.")
+    except Exception as e:
+        # Auth, billing, a model that is not running: show it in the chat, not as a 500.
+        response = f"Model call failed: {type(e).__name__}: {str(e)[:300]}"
+    return ChatResponse(response=response, session_id=session_id, tool_calls=hooks.tool_calls)
+
+
+@app.post("/chat", response_model=ChatResponse)
+async def chat(request: ChatRequest):
+    return await run_chat(request, RecordToolCalls())
+
+
+@app.post("/chat/stream")
+async def chat_stream(request: ChatRequest):
+    """Like /chat, but streams one JSON object per line as the agent works: tool_start and
+    tool_end for each tool call, then a final "done" line carrying the same body /chat returns."""
+    events: asyncio.Queue = asyncio.Queue()
+
+    async def lines():
+        task = asyncio.create_task(run_chat(request, RecordToolCalls(events)))
+        while not (task.done() and events.empty()):
+            try:
+                event = await asyncio.wait_for(events.get(), timeout=0.25)
+            except asyncio.TimeoutError:
+                continue
+            yield json.dumps(event, default=str) + "\n"
+        yield json.dumps({"type": "done", **task.result().model_dump()}) + "\n"
+
+    return StreamingResponse(lines(), media_type="application/x-ndjson")
+
+
+@app.get("/routes/{route_id}")
+def get_route(route_id: str):
+    """A planned route as GeoJSON for the map, colored by grade and bike facility."""
+    geojson = tools.route_geojson(route_id)
+    if geojson is None:
+        raise HTTPException(404, f"route_id {route_id} not found (routes are kept in memory).")
+    return geojson
+
+
+@app.post("/profile")
+def make_profile(answers: rider_profile.SurveyAnswers) -> rider_profile.RiderProfile:
+    """Survey answers to a rider profile. TODO: model call for the free-text notes (ProfileTweaks)."""
+    return rider_profile.from_survey(answers)
+
+
+@app.post("/routes/{route_id}/approve")
+def approve_route(route_id: str):
+    """The rider approves a route's summary; only approved routes can be exported."""
+    if route_id not in tools.ROUTES:
+        raise HTTPException(404, f"route_id {route_id} not found.")
+    gpx.approve(route_id)
+    return {"status": "approved", "route_id": route_id}
+
+
+@app.get("/routes/{route_id}/gpx")
+def export_gpx(route_id: str):
+    record = tools.ROUTES.get(route_id)
+    if record is None:
+        raise HTTPException(404, f"route_id {route_id} not found.")
+    try:
+        body = gpx.to_gpx(route_id, record)
+    except gpx.NotApproved as e:
+        raise HTTPException(403, str(e))
+    except NotImplementedError:
+        raise HTTPException(501, "GPX export is not built yet.")
+    return Response(body, media_type="application/gpx+xml",
+                    headers={"Content-Disposition": f'attachment; filename="route-{route_id}.gpx"'})
+
+
+@app.post("/clear")
+async def clear(session_id: str | None = None):
+    if session_id:
+        await SQLiteSession(session_id, SESSIONS_DB).clear_session()
+    return {"status": "ok"}
+
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=8000)

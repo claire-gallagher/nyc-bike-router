@@ -1,0 +1,75 @@
+# NYC Bike Router
+
+Capstone project: a bike route planner for new riders in all five boroughs of New York City. The rider answers a short survey, a planner agent proposes routes, a critic agent checks them against the rider's profile, and the rider approves a route before downloading it as a GPX file for their navigation app.
+
+> **Status:** skeleton. Routing, geocoding, grade analysis, DOT lane matching, the map UI, and the Cloud Run setup come from Project 1 and run today. Everything marked **stub** below is planned and not built yet.
+
+## Built on Project 1
+
+This repo starts from my Project 1, [rollerblade-router](https://github.com/claire-gallagher/rollerblade-router) (Skate Router), a grade-aware rollerblading route agent for Manhattan. Carried over and adapted from skates to bikes and from Manhattan to the whole city:
+
+| Part | Files | Changes from Project 1 |
+|---|---|---|
+| Stadia Maps routing (Valhalla) and geocoding (Pelias) | `stadia.py` | Bike speed and costing knobs exposed for the rider profile; city-wide focus |
+| NYC Geoclient v2 | `geoclient.py` | Unchanged |
+| Place lookup | `places.py` | Five-borough service area; Central Park skating gazetteer removed |
+| Grade math | `grade.py` | Unchanged math; limits are placeholders until the profile sets them |
+| Raster sampler | `elevation.py` | Same sampler, pointed at USGS 10 m instead of LiDAR |
+| NYC DOT lane matching | `bike_lanes.py`, `scripts/prep_bike_lanes.py` | All five boroughs; OSM fallback hook |
+| Agent tools | `tools.py` | `plan_bike_route`; skate-loop catalog removed |
+| FastAPI app and streaming | `app.py`, `scripts/chat_cli.py` | Planner agent moved to `route_agents/`; approval and GPX endpoints |
+| Leaflet map UI | `index.html` | Rebranded; city-wide view |
+| Cloud Run deploy | `scripts/setup_gcp.sh` | New bucket name and data check |
+
+Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, skating speeds and prompts) and the LiDAR prep. LiDAR may return only as a ground-truth reference for the eval.
+
+## Planned features
+
+| Feature | Where | Status |
+|---|---|---|
+| USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | stub (prep) |
+| Bridge smoothing (bare-earth models drop bridges) | `bridges.py` | stub (smoothing written, OSM bridge lookup TODO) |
+| NYC DOT lanes with OpenStreetMap fallback | `bike_lanes.py`, `osm_lanes.py` | DOT works; OSM stub |
+| Citi Bike dock lookup (live GBFS) | `citibike.py` | stub |
+| Survey to structured rider profile | `rider_profile.py`, `POST /profile` | stub (schema written) |
+| Planner and critic agents | `route_agents/planner.py`, `route_agents/critic.py` | planner runs with placeholder prompt; critic stub |
+| Rider approval before GPX export | `gpx.py`, `POST /routes/{id}/approve`, `GET /routes/{id}/gpx` | approval gate works; GPX writer stub |
+| Offline eval set | `evals/` | stub |
+
+## Data sources
+
+| Need | Source |
+|---|---|
+| Routing | [Stadia Maps](https://stadiamaps.com/) hosted [Valhalla](https://valhalla.github.io/valhalla/api/route/api-reference/), `bicycle` costing on OpenStreetMap |
+| Landmarks | Stadia Maps geocoding (Pelias) |
+| Addresses, intersections | [NYC Geoclient v2](https://api-portal.nyc.gov/) (NYC Department of City Planning) |
+| Bike facilities | NYC DOT, [New York City Bike Routes](https://data.cityofnewyork.us/dataset/New-York-City-Bike-Routes/mzxg-pwib); OSM cycleway tags as fallback (planned) |
+| Elevation | [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) 1/3 arc-second DEM (planned) |
+| Bike share | Citi Bike [GBFS](https://gbfs.org/) feed (planned) |
+
+## Running locally
+
+1. Get two free API keys and put them in `.env` (copy `.env.example`):
+   - `STADIA_API_KEY` from [Stadia Maps](https://client.stadiamaps.com/signup/)
+   - `NYC_GEOCLIENT_KEY` from the [NYC API Portal](https://api-portal.nyc.gov/): subscribe to *Geoclient v2 User*
+2. Sign in for Gemini on Vertex AI: `gcloud auth application-default login`
+3. Build `data/`: `uv run scripts/prep_data.py` (the elevation step is a stub for now)
+4. Check the keys and data: `uv run scripts/smoke.py`
+5. Start the app with `uv run app.py`, then open http://localhost:8000
+
+Tests: `uv run pytest`. Terminal chat: `uv run scripts/chat_cli.py "your question"`.
+
+## Deploying
+
+Same setup as Project 1: continuous deployment from GitHub to Cloud Run, with `data/` in a Cloud Storage bucket mounted into the service.
+
+1. `gcloud auth login`, then `bash scripts/setup_gcp.sh`. This uploads `data/` to a bucket, stores the two API keys in Secret Manager, and gives the service's account access to both and to Vertex AI.
+2. When creating the service, set:
+   - **Entrypoint:** `uvicorn app:app --host 0.0.0.0 --port $PORT`
+   - **Volume:** the Cloud Storage bucket, read-only, mounted at `/data`, plus the env var `DATA_DIR=/data`
+   - **Secrets as env vars:** `STADIA_API_KEY` and `NYC_GEOCLIENT_KEY`
+   - **Max instances 1**, because planned routes live in memory
+
+## Acknowledgements
+
+Inspired by [BikeButler](https://makeabilitylab.cs.washington.edu/project/bikebutler/) (UW Makeability Lab). Code in this skeleton was adapted from Project 1 with help from Claude Code.
