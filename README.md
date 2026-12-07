@@ -91,7 +91,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 | Feature | Where | Status |
 |---|---|---|
 | USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | works |
-| Bridge decks (bare-earth models drop bridges) | `bridges.py`, `scripts/prep_bridges.py`, `scripts/prep_bridge_decks.py` | works with straight ramps: LION finds the bridges and each is rebuilt as a straight ramp between its ends, labeled "estimated" in the route. LiDAR deck heights (which keep the hump) are coded and tested but the citywide deck file isn't built yet, so they're off for now |
+| Bridge decks (bare-earth models drop bridges) | `bridges.py`, `scripts/prep_bridges.py`, `scripts/prep_bridge_decks.py` | works: LION finds the bridges; for the 73 bridges of 300 m or more (every river crossing, plus pieces filed under other names that touch them) heights come from class 17 "bridge deck" points in the 2017 LiDAR, so the rise to mid-span is measured (e.g. Brooklyn Bridge 4.4%, Manhattan Bridge 3.5%). Readings from another level (towers, upper decks, the 7 train viaduct, tracks beside the path) are dropped against the local trend. The survey has no points over the middle of the long spans, so that part is a straight line between the measured ends. Shorter overpasses are straight ramps labeled "estimated" |
 | NYC DOT lanes with OpenStreetMap fallback | `bike_lanes.py`, `osm_lanes.py` | DOT works; OSM stub |
 | Citi Bike end-dock planning (live GBFS) | `citibike.py`, `tools.plan_bike_route(use_bike_share=True)`, `stadia.compute_walk` | works: the ride starts where the rider is (they find a bike in the Citi Bike app) and ends at the nearest dock within 500 m of the destination with at least 3 open slots, plus backups and a walking leg from Stadia; no dock in reach (e.g. Staten Island) returns an error telling the agent to plan for the rider's own bike |
 | Survey to structured rider profile | `rider_profile.py`, `route_agents/profile_reader.py`, `POST /profile`, `index.html` | works: a map-first survey (one question per card) turns 1-5 scores into a `RiderProfile` in code; free-text notes go to a model that must return `ProfileTweaks` (structured output), merged under code rules (notes can only make the climb limit stricter) |
@@ -104,7 +104,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 
 - **Bare place names.** Stadia's geocoder finds nothing for some short names, such as plain "Union Square". The planner then asks for a borough or a nearby street. Borough and city centroids are never used as trip endpoints.
 - **Response time.** Gemini on Vertex AI varies: most answers take 30 to 90 seconds, and revision rounds stop at a 150 s budget.
-- **Bridges** use a straight ramp between the two ends of each bridge, labeled "estimated" in the route and its GPX warnings (see the table above).
+- **Bridge mid-spans.** The 2017 LiDAR has no points over the middle of the long river spans, so heights there are a straight line between the measured ends, and bridges under 300 m are straight ramps labeled "estimated". Where several levels are in view, the deck kept is the one most readings agree on, which may not be the one the path is on.
 
 ## Data sources
 

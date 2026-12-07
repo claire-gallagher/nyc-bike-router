@@ -36,6 +36,23 @@ BRIDGES_PATH = DATA_DIR / "bridges_nyc.geojson"
 DECKS_PATH = DATA_DIR / "bridge_decks_nyc.npz"
 DECK_MATCH_M = 5  # nearest LiDAR deck cell (2 m grid) must be this close to the route point
 DECK_MEDIAN_PTS = 5  # rolling median over this many deck heights, to drop a stray reading from another level
+# A run of readings from another level (a tower, a roadway or track beside the path) is too long for
+# the median. Deck heights are split into groups wherever neighbors jump more than DECK_STEP_M, and a
+# group shorter than DECK_MIN_GROUP_PTS is dropped when the bridge has a longer one: a deck rises
+# gradually, so a short group that jumps is another level.
+DECK_STEP_M = 1.0
+DECK_NEIGHBOR_PTS = 2  # readings this many points apart or closer count as neighbors (10 m at 5 m spacing)
+DECK_MIN_GROUP_PTS = 6  # 30 m at 5 m spacing
+# What is left can still step between two nearby levels by about a meter (the Williamsburg path runs
+# beside roadways and tracks). A deck is a long smooth curve, so the heights are averaged over
+# DECK_MEAN_PTS readings: a steady ramp passes through unchanged, a 1 m step becomes a gentle rise.
+DECK_MEAN_PTS = 9  # 45 m at 5 m spacing
+DECK_GAP_PTS = 4  # readings farther apart than this (20 m) are separate stretches: never averaged together
+# Where two levels are both in view (a double-deck bridge, a viaduct over the street, tracks beside
+# the path) the readings alternate between them. Each is compared with the local trend, a median over
+# DECK_TREND_PTS readings, and dropped if it is more than DECK_STEP_M off: the stretch keeps the level
+# most of its readings agree on.
+DECK_TREND_PTS = 15  # 75 m at 5 m spacing
 LIDAR_COVERAGE = 0.5  # a bridge counts as measured when at least this share of it has deck heights
 MATCH_M = 10  # how far a route point may be from a bridge segment and still be on it
 MAX_ANGLE_DEG = 30  # a bridge segment at a sharper angle than this is crossed over or under, not ridden
@@ -200,6 +217,75 @@ def _rolling_median(values: list[float], n: int) -> list[float]:
     return [float(np.median(values[max(0, k - half):k + half + 1])) for k in range(len(values))]
 
 
+def _centered_mean(values: list[float], n: int) -> list[float]:
+    """Moving average whose window shrinks evenly near the ends, so a straight ramp stays exact."""
+    out = []
+    for k in range(len(values)):
+        half = min(n // 2, k, len(values) - 1 - k)
+        out.append(float(np.mean(values[k - half:k + half + 1])))
+    return out
+
+
+def drop_stray_levels(ks: list[int], zs: list[float]) -> tuple[list[int], list[float]]:
+    """Deck readings (point index, height) without short groups that jump to another level.
+
+    Readings are grouped by gaps and by jumps; only a short group with a jump at either edge is
+    dropped, so a deck that is merely missing a few readings keeps them all.
+    """
+    if not ks:
+        return ks, zs
+    groups, cur, jump_before = [], [0], False
+    for a in range(1, len(ks)):
+        near = ks[a] - ks[a - 1] <= DECK_NEIGHBOR_PTS
+        jump = near and abs(zs[a] - zs[a - 1]) > DECK_STEP_M
+        if jump or not near:
+            groups.append((cur, jump_before, jump))
+            cur, jump_before = [], jump
+        cur.append(a)
+    groups.append((cur, jump_before, False))
+    if max(len(g) for g, _, _ in groups) < DECK_MIN_GROUP_PTS:
+        return ks, zs  # nothing long enough to trust over the rest
+    keep = [a for g, before, after in groups if len(g) >= DECK_MIN_GROUP_PTS or not (before or after) for a in g]
+    return [ks[a] for a in keep], [zs[a] for a in keep]
+
+
+def _centered_median(values: list[float], n: int) -> list[float]:
+    """Rolling median whose window shrinks evenly near the ends, so a straight ramp stays exact."""
+    out = []
+    for k in range(len(values)):
+        half = min(n // 2, k, len(values) - 1 - k)
+        out.append(float(np.median(values[k - half:k + half + 1])))
+    return out
+
+
+def _stretches(ks: list[int]) -> list[tuple[int, int]]:
+    """[start, end) positions of the runs of readings with no gap longer than DECK_GAP_PTS."""
+    out, start = [], 0
+    for a in range(1, len(ks) + 1):
+        if a == len(ks) or ks[a] - ks[a - 1] > DECK_GAP_PTS:
+            out.append((start, a))
+            start = a
+    return out
+
+
+def drop_off_trend(ks: list[int], zs: list[float]) -> tuple[list[int], list[float]]:
+    """Readings within DECK_STEP_M of the local trend of their stretch."""
+    keep = []
+    for a, b in _stretches(ks):
+        trend = _centered_median(zs[a:b], DECK_TREND_PTS)
+        keep += [a + i for i, t in enumerate(trend) if abs(zs[a + i] - t) <= DECK_STEP_M]
+    return [ks[i] for i in keep], [zs[i] for i in keep]
+
+
+def _mean_by_stretch(ks: list[int], zs: list[float]) -> list[float]:
+    """_centered_mean within each stretch of readings, so no average reaches across a gap with no data
+    (the middle of a long span, where the survey has no points)."""
+    out = []
+    for a, b in _stretches(ks):
+        out += _centered_mean(zs[a:b], DECK_MEAN_PTS)
+    return out
+
+
 def smooth_bridges(elevations: list[float | None], mask: list[bool],
                    deck: list[float | None] | None = None) -> list[float | None]:
     """Rebuild each run of bridge points from the ground at its ends and the deck heights between.
@@ -221,8 +307,9 @@ def smooth_bridges(elevations: list[float | None], mask: list[bool],
         while j + 1 < n and mask[j + 1]:
             j += 1
         on_deck = [k for k in range(i, j + 1) if deck[k] is not None]
-        known_k = list(on_deck)
-        known_z = _rolling_median([deck[k] for k in on_deck], DECK_MEDIAN_PTS) if on_deck else []
+        known_k, known_z = drop_off_trend(on_deck, [deck[k] for k in on_deck])
+        known_k, known_z = drop_stray_levels(known_k, _rolling_median(known_z, DECK_MEDIAN_PTS))
+        known_z = _mean_by_stretch(known_k, known_z)
         if i - 1 >= 0 and out[i - 1] is not None:
             known_k.insert(0, i - 1)
             known_z.insert(0, out[i - 1])

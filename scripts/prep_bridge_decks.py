@@ -17,7 +17,17 @@ data/bridge_decks_nyc.npz (lat, lng, z).
 Each node's deck points are saved under data/bridge_deck_nodes/ as they arrive, so an interrupted
 run resumes where it stopped. Delete that folder to start over.
 
-Run after prep_bridges.py:  uv run scripts/prep_bridge_decks.py [--workers 4]
+Only bridges at least MIN_LENGTH_M long in total (all segments sharing a LION name) are read: the river
+crossings, where the deck rises and falls along the span. Short overpasses barely hump, so they keep the
+straight-ramp estimate. All 613 bike-usable bridges means 6,437 nodes (about 70 min); the 73 bridges of
+300 m or more, 2,545 nodes (about 30 min). --min-length 0 reads them all.
+
+Some pieces of a long bridge are filed under another name (e.g. "Brooklyn Brdg Ped And Bike Path", an
+approach of the Brooklyn Bridge path), so a second pass also reads every shorter segment within
+TOUCHING_M of a long one, into its own cache folder (the first pass's cached nodes hold only points
+inside its own area). Both passes are thinned together into one file.
+
+Run after prep_bridges.py:  uv run scripts/prep_bridge_decks.py [--workers 6] [--min-length 300]
 """
 
 import io
@@ -41,7 +51,9 @@ DEPTH = 9  # deepest octree level read: ~93 m nodes, ~0.7 m point spacing at thi
 BUFFER_M = 12  # keep deck points this close to a bridge segment (decks are wider than centerlines)
 CELL_M = 2.0  # output grid: one median deck height per cell
 DECK_CLASS = 17
-WORKERS = 4  # unpacking LAZ is CPU-heavy: more workers starve the rest of the machine
+WORKERS = 6  # unpacking LAZ is CPU-heavy: more workers starve the rest of the machine
+MIN_LENGTH_M = 300  # bridges shorter than this in total keep the straight-ramp estimate
+TOUCHING_M = 30  # ...unless a segment is this close to a long bridge: then it is part of that crossing
 BRIDGES = DATA_DIR / "bridges_nyc.geojson"
 OUT = DATA_DIR / "bridge_decks_nyc.npz"
 NODE_CACHE = DATA_DIR / "bridge_deck_nodes"
@@ -51,20 +63,34 @@ TO_UTM = Transformer.from_crs("EPSG:4326", "EPSG:6347", always_xy=True)
 TO_LL = Transformer.from_crs("EPSG:6347", "EPSG:4326", always_xy=True)
 
 
-def bridge_area(path: Path, bbox: tuple | None = None):
+def bridge_area(path: Path, bbox: tuple | None = None, min_length_m: float = 0, touching_m: float | None = None):
     """Union of BUFFER_M buffers around bike-usable bridge segments, in UTM meters.
 
     bbox (min_lng, min_lat, max_lng, max_lat) limits it to one area, for trying the script out.
+    min_length_m skips bridges whose segments (grouped by name) add up to less than that. With
+    touching_m, returns instead the skipped segments that lie within touching_m of a kept one.
     """
-    lines = []
-    for f in json.loads(path.read_text())["features"]:
-        if f["properties"].get("non_ped") == "V":  # vehicles only: highway decks bikes never ride
-            continue
+    usable = [f for f in json.loads(path.read_text())["features"]
+              if f["properties"].get("non_ped") != "V"]  # "V": vehicles only, highway decks bikes never ride
+    total = {}
+    for f in usable:
+        x, y = TO_UTM.transform(*np.array(f["geometry"]["coordinates"]).T)
+        name = f["properties"].get("name")
+        total[name] = total.get(name, 0.0) + float(np.hypot(np.diff(x), np.diff(y)).sum())
+    lines, short = [], []
+    for f in usable:
         lng, lat = np.array(f["geometry"]["coordinates"]).T
         if bbox and not (lng.max() >= bbox[0] and lng.min() <= bbox[2] and lat.max() >= bbox[1] and lat.min() <= bbox[3]):
             continue
         x, y = TO_UTM.transform(lng, lat)
-        lines.append(shapely.LineString(np.column_stack([x, y])))
+        line = shapely.LineString(np.column_stack([x, y]))
+        (short if total[f["properties"].get("name")] < min_length_m else lines).append(line)
+    if touching_m is not None:
+        near = shapely.union_all(shapely.buffer(lines, touching_m))
+        shapely.prepare(near)
+        lines = [s for s in short if near.intersects(s)]
+    if not lines:
+        return shapely.Polygon()
     return shapely.union_all(shapely.buffer(lines, BUFFER_M))
 
 
@@ -148,11 +174,10 @@ def cached_deck_points(ept: "Ept", key: str, area, cache: Path) -> np.ndarray:
     return pts
 
 
-def main(bbox: tuple | None = None, out: Path = OUT, workers: int = WORKERS, cache: Path = NODE_CACHE):
-    start = time.time()
-    area = bridge_area(BRIDGES, bbox)
-    print(f"Bike-usable bridge area: {area.area / 1e6:.2f} km2 (segments buffered {BUFFER_M} m)", flush=True)
-    ept = Ept(EPT_URL)
+def read_area(ept: "Ept", area, cache: Path, workers: int, start: float) -> list[np.ndarray]:
+    """Deck points of every node touching area, cached per node under cache/."""
+    if area.is_empty:
+        return []
     keys = ept.nodes(area, DEPTH)
     cache.mkdir(parents=True, exist_ok=True)
     already = sum((cache / f"{k}.npy").exists() for k in keys)
@@ -167,6 +192,21 @@ def main(bbox: tuple | None = None, out: Path = OUT, workers: int = WORKERS, cac
                 left = (len(keys) - done) / rate
                 print(f"  {done}/{len(keys)} nodes, {time.time() - start:.0f} s elapsed, about {left / 60:.0f} min left",
                       flush=True)
+    return parts
+
+
+def main(bbox: tuple | None = None, out: Path = OUT, workers: int = WORKERS, cache: Path = NODE_CACHE,
+         min_length_m: float = MIN_LENGTH_M):
+    start = time.time()
+    ept = Ept(EPT_URL)
+    area = bridge_area(BRIDGES, bbox, min_length_m)
+    print(f"Pass 1: bridges of {min_length_m:g} m or more, {area.area / 1e6:.2f} km2 "
+          f"(segments buffered {BUFFER_M} m)", flush=True)
+    parts = read_area(ept, area, cache, workers, start)
+    if min_length_m > 0:
+        extra = bridge_area(BRIDGES, bbox, min_length_m, touching_m=TOUCHING_M)
+        print(f"Pass 2: shorter segments within {TOUCHING_M} m of those, {extra.area / 1e6:.3f} km2", flush=True)
+        parts += read_area(ept, extra, cache / "connected", workers, start)
     xyz = np.vstack(parts) if parts else np.empty((0, 3))
     grid = thin(xyz, CELL_M)
     lng, lat = TO_LL.transform(grid[:, 0], grid[:, 1])
@@ -178,7 +218,9 @@ def main(bbox: tuple | None = None, out: Path = OUT, workers: int = WORKERS, cac
 
 
 if __name__ == "__main__":
-    # Optional: --bbox min_lng,min_lat,max_lng,max_lat --out path, to try one area first; --workers n.
+    # Optional: --bbox min_lng,min_lat,max_lng,max_lat --out path, to try one area first; --workers n;
+    # --min-length meters (0 reads every bike-usable bridge).
     args = dict(zip(sys.argv[1::2], sys.argv[2::2]))
     bbox = tuple(map(float, args["--bbox"].split(","))) if "--bbox" in args else None
-    main(bbox, Path(args["--out"]) if "--out" in args else OUT, int(args.get("--workers", WORKERS)))
+    main(bbox, Path(args["--out"]) if "--out" in args else OUT, int(args.get("--workers", WORKERS)),
+         min_length_m=float(args.get("--min-length", MIN_LENGTH_M)))
