@@ -13,6 +13,7 @@ import uuid
 from collections import OrderedDict
 
 import bike_lanes
+import bridges
 import grade
 import osm_lanes
 import places
@@ -150,6 +151,11 @@ def plan_bike_route(
         }
         if stretches and len(real) < len(stretches):
             summary["possible_artifacts"] = len(stretches) - len(real)
+        crossed = [{"name": b["name"] or "unnamed bridge", "at_mile": _miles(a.dist_m[b["start"]]),
+                    "length_m": round(a.dist_m[b["end"]] - a.dist_m[b["start"]])}
+                   for b in bridges.find_spans(a.points)]
+        if crossed:
+            summary["bridges"] = crossed
         if gaps:
             summary["no_grade_data"] = [f"{g['streets'][0]} (mile {_miles(g['start_m'])}-{_miles(g['end_m'])})" for g in gaps]
         if avoid:
@@ -167,6 +173,10 @@ def plan_bike_route(
         worst = results[0]["steepest_climb"]
         out["note"] = (f"No route meets the limits (e.g. a {worst['grade_pct']}% climb on {worst['street']}). "
                        "Call get_grade_details on the best route_id and add a waypoint to steer around the problem stretch.")
+    if any(s.get("bridges") for s in results):
+        out["note_bridges"] = ("Elevation data has no bridge decks, so each bridge's grade is estimated as a straight "
+                               "ramp between its ends. Long river bridges rise toward the middle, so their real "
+                               "climb is steeper than shown: tell the rider which bridges the route crosses.")
     if avoid and any(s["miles_on_avoided_corridors"] > 0.1 for s in results):
         out["note_avoid"] = ("Some routes use the avoided corridors (see miles_on_avoided_corridors). "
                              "Add waypoints on a parallel street to stay off them.")

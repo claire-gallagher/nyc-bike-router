@@ -27,8 +27,8 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 
 | Feature | Where | Status |
 |---|---|---|
-| USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | works (bridges not yet smoothed) |
-| Bridge smoothing (bare-earth models drop bridges) | `bridges.py` | stub (smoothing written, OSM bridge lookup TODO) |
+| USGS 3DEP 10 m elevation for all five boroughs | `elevation.py`, `scripts/prep_elevation.py` | works |
+| Bridge smoothing (bare-earth models drop bridges) | `bridges.py`, `scripts/prep_bridges.py` | works; decks are straight ramps, so big bridges' climbs are understated (routes list the bridges they cross) |
 | NYC DOT lanes with OpenStreetMap fallback | `bike_lanes.py`, `osm_lanes.py` | DOT works; OSM stub |
 | Citi Bike dock lookup (live GBFS) | `citibike.py` | stub |
 | Survey to structured rider profile | `rider_profile.py`, `POST /profile` | stub (schema written) |
@@ -45,6 +45,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 | Addresses, intersections | [NYC Geoclient v2](https://api-portal.nyc.gov/) (NYC Department of City Planning) |
 | Bike facilities | NYC DOT, [New York City Bike Routes](https://data.cityofnewyork.us/dataset/New-York-City-Bike-Routes/mzxg-pwib); OSM cycleway tags as fallback (planned) |
 | Elevation | [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) 1/3 arc-second DEM |
+| Bridge locations | NYC DCP [LION](https://www.nyc.gov/site/planning/data-maps/open-data/dwn-lion.page) street segments whose roadway type is Bridge |
 | Bike share | Citi Bike [GBFS](https://gbfs.org/) feed (planned) |
 
 ## Running locally

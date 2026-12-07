@@ -81,8 +81,12 @@ def load_dem() -> Dem:
 
 
 def get_elevations(points: list[tuple[float, float]]) -> list[float | None]:
-    """Elevation in meters for each (lat, lng); None where the raster has no data.
+    """Elevation in meters for each (lat, lng) along a route, in order; None where there's no data.
 
-    TODO: pass the result through bridges.smooth_bridges once OSM bridge spans are loaded.
+    Bridge spans are smoothed into straight ramps between their ends (bridges.py), because the
+    bare-earth raster has no bridge decks.
     """
-    return load_dem().sample(points)
+    import bridges
+
+    raw = load_dem().sample(points)
+    return bridges.smooth_bridges(raw, bridges.bridge_mask(points))

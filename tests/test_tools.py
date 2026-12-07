@@ -54,6 +54,7 @@ def fakes(monkeypatch):
 
     monkeypatch.setattr(grade, "analyze_route", analyze)
     monkeypatch.setattr(tools.bike_lanes, "load", lambda: None)
+    monkeypatch.setattr(tools.bridges, "find_spans", lambda pts: state.get("bridges", []))
     return state
 
 
@@ -112,3 +113,16 @@ def test_cue_sheet_names_unnamed_steps():
     steps = [{"instruction": "Turn right.", "street": None, "distance_m": 100},
              {"instruction": "Turn left onto Hudson River Greenway.", "street": "Hudson River Greenway", "distance_m": 900}]
     assert tools.cue_sheet(steps)[0]["instruction"] == "Turn right (path toward Hudson River Greenway)."
+
+
+def test_bridge_crossings_are_reported_with_a_note(fakes):
+    fakes["bridges"] = [{"start": 20, "end": 60, "name": "Test Bridge"}]
+    out = json.loads(tools.plan_bike_route("A", "B"))
+    [b] = out["routes"][0]["bridges"]
+    assert b["name"] == "Test Bridge" and b["length_m"] == 200
+    assert "straight ramp" in out["note_bridges"]
+
+
+def test_no_bridge_note_without_bridges(fakes):
+    out = json.loads(tools.plan_bike_route("A", "B"))
+    assert "bridges" not in out["routes"][0] and "note_bridges" not in out
