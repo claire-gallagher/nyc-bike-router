@@ -155,7 +155,7 @@ def plan_bike_route(
         blocking = [s for s in real if not grade.is_walkable_climb(s)]
         gaps = grade.data_gaps(a)
         meets = False if blocking else "unknown" if gaps else True
-        up = grade.steepest_climb(a)
+        up = grade.steepest_climb(a, max_uphill_pct)
         on_avoided = lanes.miles_on(avoid, a.points, a.dist_m) if (lanes and avoid) else 0.0
         green = scenery.measure(a.points, a.dist_m, lanes=lanes)
 

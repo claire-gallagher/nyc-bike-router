@@ -105,6 +105,14 @@ def test_implausible_grade_is_flagged_as_artifact():
     assert steepest_climb(a) == (0.0, None)  # artifacts are skipped
 
 
+def test_real_climb_next_to_an_artifact_still_counts_as_steepest():
+    # 8% climb, 1.2% between, then a 20% artifact. At the 1% threshold all three merge into
+    # one stretch that is set aside as an artifact; at a 4% limit the 8% climb stands alone.
+    a = analyze([(100, 0), (60, 8), (40, 1.2), (20, 20), (100, 0)])
+    assert steepest_climb(a) == (0.0, None)
+    assert steepest_climb(a, 4)[0] == pytest.approx(8, abs=0.3)
+
+
 def test_missing_elevation_is_reported_as_gap():
     a = analyze([(300, 0)], missing=lambda d: 99 < d < 151)
     [gap] = data_gaps(a)

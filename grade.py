@@ -208,12 +208,15 @@ def find_stretches(a: RouteAnalysis, max_up: float) -> list[Stretch]:
     return stretches
 
 
-def steepest_climb(a: RouteAnalysis) -> tuple[float, str | None]:
+def steepest_climb(a: RouteAnalysis, limit: float | None = None) -> tuple[float, str | None]:
     """Steepest real climb: its short-window grade and street.
 
     Uses the same rules as find_stretches, so bumps under MIN_CHANGE_M and likely artifacts are skipped.
+    Pass the route's climb limit too: at the 1% threshold a real pitch can merge with a nearby artifact
+    and be dropped with it, while at the limit it stands alone and is reported to the rider.
     """
-    candidates = [s for s in find_stretches(a, max_up=1.0) if not s.possible_artifact]
+    found = find_stretches(a, max_up=1.0) + (find_stretches(a, max_up=limit) if limit else [])
+    candidates = [s for s in found if not s.possible_artifact]
     if not candidates:
         return 0.0, None
     best = max(candidates, key=lambda s: s.max_grade_pct)
