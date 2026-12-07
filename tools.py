@@ -20,6 +20,7 @@ import citibike
 import grade
 import osm_lanes
 import places
+import scenery
 import stadia
 from stadia import MapsError
 
@@ -91,8 +92,9 @@ def plan_bike_route(
 
     Returns up to 3 routes (fewer when waypoints are given), best first. Each has a route_id for
     get_grade_details, its distance and time, the share on protected bike lanes, the steepest climb,
-    climbs over the limits, and a verdict for each survey elevation score (1 = flat
-    only, 5 = any hills).
+    climbs over the limits, a verdict for each survey elevation score (1 = flat only, 5 = any hills),
+    and scenery: street trees per 100 m, the share beside parks and on greenways, which ones, and a
+    0-1 index combining them.
     For a loop, pass the same place as origin and destination and add waypoints. For an out-and-back,
     use one waypoint at the turnaround.
 
@@ -143,6 +145,7 @@ def plan_bike_route(
         return _error(f"No bikeable route found from {names}. Check the places with find_place, or try nearby ones.")
 
     results = []
+    batch = uuid.uuid4().hex[:8]  # routes from this one call, so the critic can compare alternatives
     for r in routes:
         a = grade.analyze_route(r["steps"])
         tiers = lanes.match(a.points) if lanes else ["none"] * len(a.points)
@@ -154,10 +157,11 @@ def plan_bike_route(
         meets = False if blocking else "unknown" if gaps else True
         up = grade.steepest_climb(a)
         on_avoided = lanes.miles_on(avoid, a.points, a.dist_m) if (lanes and avoid) else 0.0
+        green = scenery.measure(a.points, a.dist_m, lanes=lanes)
 
         route_id = _store({
             "route": r, "analysis": a, "tiers": tiers, "stops": stops, "walks": walks, "docks": docks,
-            "limits": {"max_uphill_pct": max_uphill_pct}, "bike_share": share_info,
+            "limits": {"max_uphill_pct": max_uphill_pct}, "bike_share": share_info, "batch": batch,
         })
         summary = {
             "route_id": route_id,
@@ -176,6 +180,7 @@ def plan_bike_route(
             "meets_limits": meets,
             "suitable_for_elevation_score": {str(s): v["verdict"] for s, v in grade.suitability(a).items()},
             "streets_in_order": list(dict.fromkeys(s["street"] for s in r["steps"] if s["street"])),
+            "scenery": green,
         }
         if stretches and len(real) < len(stretches):
             summary["possible_artifacts"] = len(stretches) - len(real)
@@ -194,8 +199,12 @@ def plan_bike_route(
         ROUTES[route_id]["summary"] = summary  # what the planner saw: the critic checks the reply against it
         results.append(summary)
 
-    # Best first: meets the limits, then more protected lane, then shorter.
-    results.sort(key=lambda s: (s["meets_limits"] is not True, -s["bike_facilities"].get("protected", 0), s["miles"]))
+    # Best first: meets the limits, then more protected lane (plus a scenery bonus for riders who
+    # asked for it), then shorter.
+    bonus = scenery_bonus(profile)
+    results.sort(key=lambda s: (s["meets_limits"] is not True,
+                                -(s["bike_facilities"].get("protected", 0) + bonus * s["scenery"].get("index", 0)),
+                                s["miles"]))
     out = {
         "resolved_places": [p["name"] for p in stops],
         **({"bike_share": share_info} if share_info else {}),
@@ -214,6 +223,12 @@ def plan_bike_route(
         out["note_avoid"] = ("Some routes use the avoided corridors (see miles_on_avoided_corridors). "
                              "Add waypoints on a parallel street to stay off them.")
     return json.dumps(out)
+
+
+def scenery_bonus(profile) -> float:
+    """How much a route's scenery index adds to its protected-lane share when ranking: nothing for a
+    scenery score of 3 or less (weight <= 0.5), up to 1.0 at 5. It never outranks the climb limit."""
+    return max(0.0, (profile.scenery_weight - 0.5) * 2) if profile else 0.0
 
 
 DEFAULT_MAX_UPHILL_PCT = 5  # no survey: hills score 2, a cautious default for a new rider

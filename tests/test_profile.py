@@ -55,6 +55,7 @@ def captured(monkeypatch):
     real = grade.analyze_route
     monkeypatch.setattr(grade, "analyze_route", lambda steps, elevation_fn=None: real(steps, lambda pts: [50.0] * len(pts)))
     monkeypatch.setattr(tools.bike_lanes, "load", lambda: None)
+    monkeypatch.setattr(tools.scenery, "load", lambda: (None, None))  # never the real data files
     monkeypatch.setattr(tools.bridges, "crossings", lambda pts: [])
     return calls
 

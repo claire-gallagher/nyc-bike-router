@@ -45,10 +45,12 @@ REVISION_TURNS = 8  # model turns in a revision round: fix what the critic liste
 TIME_BUDGET_S = 150  # the whole answer, all rounds; graders wait at most 5 minutes per task
 MIN_ROUND_S = 30  # don't start a revision round with less time than this left
 NO_LANE_NOTE = 0.25  # mention it when more than this share of the ride has no bike lane
+GREENER_BY = 0.1  # a route planned alongside is "clearly greener" when its scenery index is this much higher
+SAFE_ENOUGH = 0.1  # ...and its protected-lane share is at most this much lower
 
 
 class Issue(BaseModel):
-    kind: Literal["grade", "lane", "dock", "stop", "data", "reply", "other"]
+    kind: Literal["grade", "lane", "dock", "stop", "scenery", "data", "reply", "other"]
     severity: Literal["must_fix", "mention"] = Field(
         description="must_fix: the planner has to change the route or the reply. mention: fine to keep, "
                     "but the reply must tell the rider")
@@ -126,6 +128,8 @@ def check_route(route_id: str | None, profile: rider_profile.RiderProfile | None
                             detail=f"The rider asked for stops this route doesn't make: {missing}. Use find_place "
                                    "for a real place near the route and re-plan with it as a waypoint."))
 
+    issues += _greener_alternative(route_id, record, profile)
+
     gaps = grade.data_gaps(a)
     for g in gaps:
         issues.append(Issue(kind="data", severity="mention", where=f"{g['streets'][0]} (mile {tools._miles(g['start_m'])})",
@@ -143,6 +147,32 @@ def check_route(route_id: str | None, profile: rider_profile.RiderProfile | None
     return issues, facts
 
 
+def _greener_alternative(route_id: str, record: dict, profile) -> list[Issue]:
+    """For a rider who asked for scenery: a route from the same plan_bike_route call that is clearly
+    greener, just as safe, and no worse on the climb limit."""
+    if not profile or tools.scenery_bonus(profile) == 0 or "index" not in record.get("summary", {}).get("scenery", {}):
+        return []
+    mine = record["summary"]
+
+    def climbs(s):
+        return s["stretches_over_limits"]["uphill_too_long_to_walk"]
+
+    def protected(s):
+        return s["bike_facilities"].get("protected", 0)
+
+    better = [(rid, r["summary"]) for rid, r in list(tools.ROUTES.items())
+              if rid != route_id and r.get("batch") == record.get("batch") and "summary" in r
+              and r["summary"]["scenery"].get("index", 0) >= mine["scenery"]["index"] + GREENER_BY
+              and climbs(r["summary"]) <= climbs(mine) and protected(r["summary"]) >= protected(mine) - SAFE_ENOUGH]
+    if not better:
+        return []
+    rid, s = max(better, key=lambda b: b[1]["scenery"]["index"])
+    return [Issue(kind="scenery", severity="must_fix", where="route choice",
+                  detail=f"The rider asked for a green ride, and route {rid} ({s['description']}) is greener "
+                         f"(scenery index {s['scenery']['index']} vs {mine['scenery']['index']}) with as few long "
+                         f"climbs and {protected(s):.0%} protected lanes. Recommend it instead.")]
+
+
 # --- Critic model ---------------------------------------------------------------------------------
 
 INSTRUCTIONS = """
@@ -156,7 +186,8 @@ Find real problems with the draft reply only, as reply_issues of kind "reply" an
 - A must_fix or mention issue from code, a bridge whose grade is estimated, or (on Citi Bike) the
   end dock and a backup, that the reply leaves out. Short walkable climbs may be summed up in one line.
 - A bike lane, place, grade, or dock stated as fact that neither the facts nor the rider support.
-- Something the rider asked for that the reply ignores.
+- Something the rider asked for that the reply ignores. If the profile says the rider wants a green
+  ride, the reply must say what scenery the route has (from facts.scenery).
 Don't list the code's issues again; they are added for you. Don't flag tone, length, or wording.
 Most good replies have no issues: return an empty list when nothing is actually wrong.
 

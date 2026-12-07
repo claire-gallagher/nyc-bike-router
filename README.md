@@ -34,6 +34,7 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 | Survey to structured rider profile | `rider_profile.py`, `route_agents/profile_reader.py`, `POST /profile`, `index.html` | works: a map-first survey (one question per card) turns 1-5 scores into a `RiderProfile` in code; free-text notes go to a model that must return `ProfileTweaks` (structured output), merged under code rules (notes can only make the climb limit stricter) |
 | Planner and critic agents | `route_agents/planner.py`, `route_agents/critic.py` | works: the planner answers with a `PlannerAnswer` (the route it recommends and its reply). Code checks that route against the profile (climbs too long to walk, missing end dock, missing stops), and a critic model returns a structured verdict on the reply (wrong numbers, unsupported claims, omissions). The planner revises up to `MAX_ROUNDS` = 3 rounds within a 150 s budget; climbs that survive a re-plan are accepted as unavoidable and disclosed. Each verdict shows in the chat's tool panel, with a badge under the reply |
 | Rider approval before GPX export | `gpx.py`, `POST /routes/{id}/approve`, `GET /routes/{id}/gpx` | approval gate works; GPX writer stub |
+| Scenery metric (street trees, parks, greenways) | `scenery.py`, `scripts/prep_scenery.py`, `bike_lanes.greenway_at` | works: every route reports living trees within 15 m per 100 m, the share of the ride beside a park or on a DOT greenway, and which ones, plus a 0-1 index combining them. Riders with scenery score 4-5 get greener routes ranked higher (never above the climb limit), and the critic sends back a pick when a route planned alongside is clearly greener and just as safe. NYC data only; missing layers are reported, not estimated |
 | Offline eval set | `evals/` | stub |
 
 ## Data sources
@@ -47,6 +48,9 @@ Left out: the skate-specific parts (loop catalog, Central Park drive gazetteer, 
 | Elevation | [USGS 3DEP](https://www.usgs.gov/3d-elevation-program) 1/3 arc-second DEM |
 | Bridge locations | NYC DCP [LION](https://www.nyc.gov/site/planning/data-maps/open-data/dwn-lion.page) street segments whose roadway type is Bridge |
 | Bridge deck heights | 2017 NYC Topobathy LiDAR point cloud, class 17 (bridge deck), via [NOAA's copy](https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/entwine/geoid18/9306/ept.json) |
+| Street trees | NYC Parks [Forestry Tree Points](https://data.cityofnewyork.us/Environment/Forestry-Tree-Points/hn5i-inap), living trees only |
+| Parks | NYC Parks [Parks Properties](https://data.cityofnewyork.us/Recreation/Parks-Properties/enfh-gkve), without buildings, operations yards and lots |
+| Greenways | NYC DOT bike route map's greenway system field (`gwsystem`) |
 | Bike share | Citi Bike [GBFS](https://gbfs.org/) feed, live (status cached 60 s) |
 
 ## Running locally

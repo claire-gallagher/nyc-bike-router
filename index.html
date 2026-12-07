@@ -393,6 +393,13 @@
                 cursor: pointer;
                 line-height: 1.35;
             }
+            .chip .green {
+                display: block;
+                color: #15803d;
+            }
+            .chip .green:empty {
+                display: none;
+            }
             .chip.active {
                 border-color: var(--accent);
                 box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.15);
@@ -943,8 +950,10 @@
                     const chip = el("button", "chip");
                     const prot = Math.round(100 * ((r.bike_facilities || {}).protected || 0));
                     chip.innerHTML =
-                        "<strong></strong>" + verdictBadge(r) + "<br>" + r.miles + " mi · " + r.minutes + " min · " + prot + "% protected";
+                        "<strong></strong>" + verdictBadge(r) + "<br>" + r.miles + " mi · " + r.minutes + " min · " + prot + "% protected" +
+                        '<span class="green"></span>';
                     chip.querySelector("strong").textContent = r.description || "Route";
+                    chip.querySelector(".green").textContent = describeScenery(r.scenery);
                     chip.addEventListener("click", () => select(chip, r));
                     row.appendChild(chip);
                     return chip;
@@ -997,6 +1006,15 @@
                 }
                 details.appendChild(list);
                 return details;
+            }
+
+            // One line of measured scenery for a route chip: trees, parks, greenways. Empty if not measured.
+            function describeScenery(s) {
+                if (!s || s.trees_per_100m == null) return "";
+                const parts = [s.trees_per_100m + " trees/100 m"];
+                if (s.park_share) parts.push(Math.round(100 * s.park_share) + "% by parks");
+                if (s.greenway_share) parts.push(Math.round(100 * s.greenway_share) + "% greenway");
+                return parts.join(" · ");
             }
 
             // Under each reply: what the critic decided, so the generator/critic loop is visible.

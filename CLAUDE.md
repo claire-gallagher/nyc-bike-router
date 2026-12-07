@@ -60,6 +60,7 @@ The code is flat Python modules, the same layout as Project 1.
 - `grade.py`: grade math on routes resampled every 5 m. `elevation.py`: raster sampler for USGS 3DEP 10 m. `bridges.py`: rebuilds elevation across bridges from LION bridge segments and LiDAR deck heights, because bare-earth models drop bridge decks.
 - `bike_lanes.py`: NYC DOT lanes, direction-aware. `osm_lanes.py`: OSM fallback. Every route reports which lane source it used.
 - `citibike.py`: Citi Bike's live GBFS feed. Cache it for 60 seconds at most.
+- `scenery.py`: how green a route is, from NYC Parks trees and park boundaries plus DOT greenways (built by `scripts/prep_scenery.py`).
 - `index.html`: Leaflet map UI with no build step.
 - Model: Gemini on Vertex AI through LiteLLM (`MODEL` env var, default `vertex_ai/gemini-3.5-flash`). Auth comes from gcloud, not an API key.
 

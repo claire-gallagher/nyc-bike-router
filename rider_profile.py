@@ -61,7 +61,7 @@ class RiderProfile(BaseModel):
     max_uphill_pct: float  # descents have no limit: a bike can brake
     protected_lane_weight: float = Field(0.8, ge=0, le=1)
     hill_weight: float = Field(0.5, ge=0, le=1)  # 1 = avoid hills hard, 0 = ignore them
-    scenery_weight: float = Field(0.5, ge=0, le=1)  # TODO: not used by routing or scoring yet
+    scenery_weight: float = Field(0.5, ge=0, le=1)  # above 0.5, greener routes rank higher (tools.scenery_bonus)
     speed_kmh: float = 15
     max_detour_ratio: float = 1.3  # how much longer than the shortest route a safer one may be
     use_bike_share: bool = True
@@ -118,7 +118,10 @@ def describe(profile: RiderProfile) -> str:
                     if profile.use_bike_share else 'their own bike (use_bike_share=false)'}.",
         f"- Protected bike lanes: weight {profile.protected_lane_weight:.2f} of 1. A safer route may be up to "
         f"{profile.max_detour_ratio:.2f}x the length of the shortest one.",
-        f"- Scenery (parks, trees, quiet streets): weight {profile.scenery_weight:.2f} of 1.",
+        f"- Scenery (street trees, parks, greenways): weight {profile.scenery_weight:.2f} of 1. "
+        + ("The rider wants a green ride: say what the route offers (trees per 100 m, parks, greenways), "
+           "and when a park or greenway is close by, try a waypoint through it."
+           if profile.scenery_weight > 0.5 else "Not a priority: mention scenery only if it stands out."),
     ]
     for s in profile.stops:
         lines.append(f"- Wants a stop: {s.query} ({s.reason}; {s.where} of the ride).")

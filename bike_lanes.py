@@ -57,7 +57,7 @@ def to_latlng(x: float, y: float) -> tuple[float, float]:
 class BikeLanes:
     def __init__(self, path: str):
         data = json.loads(Path(path).read_text())
-        self.lines, self.forward, self.backward, self.streets = [], [], [], []
+        self.lines, self.forward, self.backward, self.streets, self.greenways = [], [], [], [], []
         for f in data["features"]:
             props, geom = f["properties"], f["geometry"]
             parts = geom["coordinates"] if geom["type"] == "MultiLineString" else [geom["coordinates"]]
@@ -69,7 +69,19 @@ class BikeLanes:
                 # ft = along the segment's drawn direction, tf = against it.
                 self.forward.append(TIER_OF.get(props.get("ft_facilit")))
                 self.backward.append(TIER_OF.get(props.get("tf_facilit")))
+                self.greenways.append(props.get("gwsystem") or None)  # e.g. "Hudson River Greenway"
         self.tree = STRtree(self.lines)
+
+    def greenway_at(self, points: list[tuple[float, float]]) -> list[str | None]:
+        """The DOT greenway (gwsystem) each route point rides along, or None. Either direction counts."""
+        out: list[str | None] = [None] * len(points)
+        if not points:
+            return out
+        xy = [Point(to_xy(lat, lng)) for lat, lng in points]
+        for i, j in zip(*self.tree.query(xy, predicate="dwithin", distance=MATCH_M)):
+            if self.greenways[j] and out[i] is None:
+                out[i] = self.greenways[j]
+        return out
 
     def match(self, points: list[tuple[float, float]]) -> list[str]:
         """The best facility tier at each route point, for the route's direction of travel."""

@@ -54,6 +54,7 @@ def fakes(monkeypatch):
 
     monkeypatch.setattr(grade, "analyze_route", analyze)
     monkeypatch.setattr(tools.bike_lanes, "load", lambda: None)
+    monkeypatch.setattr(tools.scenery, "load", lambda: (None, None))  # never the real data files
     monkeypatch.setattr(tools.bridges, "crossings", lambda pts: state.get("bridges", []))
     return state
 
