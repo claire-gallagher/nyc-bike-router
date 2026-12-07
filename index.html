@@ -393,6 +393,68 @@
                 cursor: pointer;
                 line-height: 1.35;
             }
+            .approval {
+                margin-top: 10px;
+                padding: 10px 12px;
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                background: #fff;
+                font-size: 0.8rem;
+            }
+            .approval-title {
+                font-family: var(--display);
+                font-style: italic;
+                font-weight: 800;
+                font-size: 1rem;
+            }
+            .approval-lead {
+                color: var(--muted);
+                margin-top: 4px;
+            }
+            .approval ul {
+                margin: 4px 0 0 16px;
+                line-height: 1.45;
+            }
+            .approval-row {
+                display: flex;
+                gap: 8px;
+                margin-top: 10px;
+            }
+            .approve-btn,
+            .download-btn {
+                font: inherit;
+                font-size: 0.8rem;
+                padding: 7px 12px;
+                border-radius: 8px;
+                border: 1px solid var(--ink);
+                cursor: pointer;
+                text-decoration: none;
+            }
+            .approve-btn {
+                background: var(--ink);
+                color: #fff;
+            }
+            .approve-btn:disabled {
+                background: #ecfdf3;
+                color: #027a48;
+                border-color: #a6f4c5;
+                cursor: default;
+            }
+            .download-btn {
+                background: #fff;
+                color: var(--muted);
+                border-color: var(--line);
+                cursor: not-allowed;
+            }
+            .download-btn.ready {
+                color: var(--ink);
+                border-color: var(--ink);
+                cursor: pointer;
+            }
+            .approval-status {
+                color: var(--muted);
+                margin-top: 6px;
+            }
             .chip .green {
                 display: block;
                 color: #15803d;
@@ -966,10 +1028,60 @@
                     const spots = renderSteepSpots(geojson.properties.steep_spots, geojson.properties.limits);
                     if (spots) cueBox.appendChild(spots);
                     cueBox.appendChild(renderCueSheet(geojson.properties.cue_sheet));
+                    cueBox.appendChild(renderApproval(r.route_id, geojson.properties.approval));
                 }
                 container.appendChild(row);
                 container.appendChild(cueBox);
                 select(chips[0], routes[0]); // show the first (best) route right away
+            }
+
+            // Human in the loop: the rider reads the route's warnings and approves it before the GPX
+            // download unlocks. The server refuses the download (403) for an unapproved route as well.
+            function renderApproval(routeId, approval) {
+                const box = el("div", "approval");
+                box.appendChild(el("div", "approval-title", "Take this route with you"));
+                const warnings = (approval && approval.warnings) || [];
+                if (warnings.length) {
+                    box.appendChild(el("div", "approval-lead", "Before you approve it, know that:"));
+                    const list = el("ul");
+                    for (const w of warnings) list.appendChild(el("li", null, w));
+                    box.appendChild(list);
+                } else {
+                    box.appendChild(el("div", "approval-lead", "Nothing to flag on this route."));
+                }
+                const row = el("div", "approval-row");
+                const approveBtn = el("button", "approve-btn", "Approve route");
+                const download = el("a", "download-btn", "Download GPX");
+                download.href = "/routes/" + routeId + "/gpx";
+                download.setAttribute("download", "route-" + routeId + ".gpx");
+                const status = el("div", "approval-status");
+                function unlock(approved) {
+                    approveBtn.disabled = true;
+                    approveBtn.textContent = "Approved";
+                    download.classList.add("ready");
+                    status.textContent = "Approved " + new Date(approved.approved_at).toLocaleTimeString() +
+                        ". Import the file into Strava, Ride with GPS, Komoot or Garmin.";
+                }
+                download.addEventListener("click", (e) => {
+                    if (!download.classList.contains("ready")) e.preventDefault();
+                });
+                approveBtn.addEventListener("click", async () => {
+                    approveBtn.disabled = true;
+                    try {
+                        const res = await fetch("/routes/" + routeId + "/approve", { method: "POST" });
+                        if (!res.ok) throw new Error("HTTP " + res.status);
+                        unlock(await res.json());
+                    } catch (err) {
+                        approveBtn.disabled = false;
+                        status.textContent = "Couldn't approve the route (" + err.message + "). Try again.";
+                    }
+                });
+                if (approval && approval.approved) unlock(approval.approved);
+                row.appendChild(approveBtn);
+                row.appendChild(download);
+                box.appendChild(row);
+                box.appendChild(status);
+                return box;
             }
 
             // The stretches over the rider's limits, each saying which way it slopes. Click to zoom.

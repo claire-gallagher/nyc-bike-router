@@ -145,6 +145,9 @@ def get_route(route_id: str):
     geojson = tools.route_geojson(route_id)
     if geojson is None:
         raise HTTPException(404, f"route_id {route_id} not found (routes are kept in memory).")
+    # What the rider must see before approving the route for export, and whether they already did.
+    geojson["properties"]["approval"] = {"warnings": gpx.warnings(tools.ROUTES[route_id]),
+                                         "approved": gpx.APPROVED.get(route_id)}
     return geojson
 
 
@@ -169,11 +172,11 @@ async def make_profile(answers: rider_profile.SurveyAnswers):
 
 @app.post("/routes/{route_id}/approve")
 def approve_route(route_id: str):
-    """The rider approves a route's summary; only approved routes can be exported."""
-    if route_id not in tools.ROUTES:
+    """The rider approves a route, with its warnings in view; only approved routes can be exported."""
+    record = tools.ROUTES.get(route_id)
+    if record is None:
         raise HTTPException(404, f"route_id {route_id} not found.")
-    gpx.approve(route_id)
-    return {"status": "approved", "route_id": route_id}
+    return {"status": "approved", "route_id": route_id, **gpx.approve(route_id, record)}
 
 
 @app.get("/routes/{route_id}/gpx")
@@ -185,8 +188,6 @@ def export_gpx(route_id: str):
         body = gpx.to_gpx(route_id, record)
     except gpx.NotApproved as e:
         raise HTTPException(403, str(e))
-    except NotImplementedError:
-        raise HTTPException(501, "GPX export is not built yet.")
     return Response(body, media_type="application/gpx+xml",
                     headers={"Content-Disposition": f'attachment; filename="route-{route_id}.gpx"'})
 
