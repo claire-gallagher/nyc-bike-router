@@ -1,7 +1,7 @@
 # Design Summary
 
 ## 1. User story
-"As a safety-conscious NYC cyclist, I want to plan a customized route to my destination so that I feel comfortable on the streets based on my preferences for incline, speed, and scenery."
+As a Citi Bike newb that is scared of NYC drivers, I want a customizeable and transparent bike routing tool so that I can plan a safe route I feel comfortable with before I hit the road. 
 
 ## 2. Design
 The user enters their ride preferences in the chat homepage for the following questions:
@@ -14,9 +14,15 @@ Default is 3, or neutral.
 Alongside these values, the user can also enter wildcard text about anything else they want to note: "Add any other notes about your ride today..." This could include wanting to stop for coffee/food/restroom, an errand at a place midway, etc.
 
 
-The responses to this survey are then mapped to a preference profile. 
+The responses to this survey are then mapped to a preference profile. The wildcard text is routed to the model and returns structured output via the class `ProfileTweaks` in `rider_profile.py`
 
-The planning agent proposes routes, while a critic agent scores each route against the user's preference profile and higher res local data on the elevation and bike lanes before sending comments back to the planner. If the user specified that they are riding a CitiBike, live dock locations and bike availability is factored into the route. 
+The Planner reads 
+-the start and end of the route and maps to coordinates. This mimics the architecture from my first project: Pelias is good at returning coordinates for landmarks and points of interest, where Geoclient is NYC's geocoder for street adresses and intersections. The best match of the two is kept in `places.py` and then Valhalla for routing and directions. Stops are passed to Valhalla as waypoints.
+- Citi Bike GBPS for the nearest dock with bikes avalable within a 500m walking buffer
+- USGS 10m DEM, bridge elevation artifacts smoothed with OSM data
+- NYC DOT bike lane network with directions, OSM backup
+
+The planning agent proposes routes, while a critic agent scores each route against the user's preference profile to ensure that grade limits, detour ratio for waypoints, protected bike path percentage, etc. are all enforced. 'CriticVerdict` is passed back to the planner with a max of 3 rounds. 
 
 The final routes are then displayed to the user for review, and they can select their favorite to export as a GPX.
 
@@ -36,6 +42,7 @@ Is it able to encorperate ad-hoc additional requests?
 
 Ease of expanding to other areas:
 - How does OSM bike data compare to local NYC DOT data? What accuracy would be lost without storing local layers pre cached in GCP?
+- How does 10m DEM elevation compare to LiDAR? Are certain hills missed?
 
 Qualitative Check: 
 - Do the routes provided make sense based on my intuitive understanding of cycling in NYC? Do my friends agree?
