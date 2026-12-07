@@ -57,32 +57,41 @@ def fakes(monkeypatch):
     return state
 
 
-def test_flat_route_meets_beginner_limits(fakes):
+def test_flat_route_suits_flattest_elevation_score(fakes):
     out = json.loads(tools.plan_bike_route("Columbus Circle", "The Battery"))
     [r] = out["routes"]
     assert r["meets_limits"] is True
-    assert r["suitable_for"]["beginner"] == "yes"
+    assert r["suitable_for_elevation_score"]["1"] == "yes"
     assert out["resolved_places"] == ["Columbus Circle", "The Battery"]
     assert "note" not in out
     assert r["route_id"] in tools.ROUTES
 
 
-def test_steep_descent_fails_with_actionable_note(fakes):
-    fakes["segments"] = [(200, 0), (150, -6), (200, 0)]
+def test_steep_descent_passes(fakes):
+    fakes["segments"] = [(200, 0), (150, -10), (200, 0)]
+    out = json.loads(tools.plan_bike_route("A", "B"))
+    r = out["routes"][0]
+    assert r["meets_limits"] is True and "note" not in out
+    assert "steepest_descent" not in r
+    assert r["steepest_climb"] == {"grade_pct": 0.0, "street": None}
+
+
+def test_long_steep_climb_fails_with_actionable_note(fakes):
+    fakes["segments"] = [(200, 0), (150, 8), (200, 0)]
     out = json.loads(tools.plan_bike_route("A", "B"))
     r = out["routes"][0]
     assert r["meets_limits"] is False
-    assert r["stretches_over_limits"]["downhill"] == 1
+    assert r["stretches_over_limits"]["uphill_too_long_to_walk"] == 1
     assert "get_grade_details" in out["note"]
 
     details = json.loads(tools.get_grade_details(r["route_id"]))
     [s] = details["stretches"]
-    assert s["direction"] == "downhill" and s["max_grade_pct"] == pytest.approx(6, abs=0.3)
+    assert s["max_grade_pct"] == pytest.approx(8, abs=0.3)
     assert details["showing"] == "stretches over the limits"
 
 
 def test_short_climb_is_walked_not_failed(fakes):
-    fakes["segments"] = [(200, 0), (30, 6), (200, 0)]
+    fakes["segments"] = [(200, 0), (30, 7), (200, 0)]
     r = json.loads(tools.plan_bike_route("A", "B"))["routes"][0]
     assert r["meets_limits"] is True
     assert r["stretches_over_limits"]["short_climbs_to_walk"] == 1

@@ -327,9 +327,6 @@
             .spot .icon {
                 font-size: 0.85rem;
             }
-            .spot.down .icon {
-                color: var(--over);
-            }
             .spot.up .icon {
                 color: var(--over-up);
             }
@@ -453,7 +450,7 @@
                 <button data-prompt="I'm a new rider. What's a safe way to bike from Columbia University to Grand Army Plaza in Brooklyn?">
                     Columbia → Grand Army Plaza
                 </button>
-                <button data-prompt="Find me a route from Astoria Park to Long Island City that stays on protected lanes, beginner level.">
+                <button data-prompt="Find me a route from Astoria Park to Long Island City that stays on protected lanes. Hills 1/5, speed 2/5, scenery 4/5.">
                     Astoria Park → Long Island City
                 </button>
             </div>
@@ -463,11 +460,11 @@
             <section id="chat">
                 <div id="messages">
                     <div class="welcome">
-                        Tell me where you want to ride and how confident you are, e.g. <strong>"nervous beginner"</strong>
-                        or <strong>"comfortable on hills"</strong>. I'll find routes, check every climb and descent, and
-                        show them on the map: <strong>green</strong> is flat, <strong>yellow</strong> is a gentle slope,
-                        <strong>red</strong> is a descent steeper than your limit, <strong>purple</strong> a climb steeper
-                        than your limit. Plans take 20–40 seconds.
+                        Tell me where you want to ride and score three things from 1 to 5 (3 if you don't mind):
+                        <strong>hills</strong> (1 flat, 5 bring it on), <strong>speed</strong> (1 I have all day, 5 running late)
+                        and <strong>scenery</strong> (1 don't care, 5 I need to touch grass). I'll find routes, check every climb, and
+                        show them on the map: <strong>green</strong> is flat or downhill, <strong>yellow</strong> is a gentle climb,
+                        <strong>purple</strong> is a climb steeper than your limit (descents don't count). Plans take 20–40 seconds.
                     </div>
                 </div>
                 <div id="input-area">
@@ -485,7 +482,6 @@
                     <div class="title">Grade</div>
                     <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#16a34a" stroke-width="5" /></svg>flat (under 2%)</div>
                     <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#f59e0b" stroke-width="5" /></svg>gentle (2% to your limit)</div>
-                    <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#dc2626" stroke-width="5" /></svg>downhill, over your limit</div>
                     <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#7c3aed" stroke-width="5" /></svg>uphill, over your limit</div>
                     <div class="row"><svg width="26" height="14" viewBox="0 0 26 14"><path d="M13 13 L7 3 L13 6 L19 3 Z" fill="#1d2433" /></svg>arrow points down the slope</div>
                     <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#98a2b3" stroke-width="5" /></svg>no grade data</div>
@@ -517,13 +513,11 @@
             const GRADE_COLORS = {
                 flat: "#16a34a",
                 moderate: "#f59e0b",
-                over_down: "#dc2626",
                 over_up: "#7c3aed",
                 artifact: "#cbd5e1", // likely a bridge or overpass reading, not a hill
                 nodata: "#98a2b3",
             };
             const GRADE_LABELS = {
-                over_down: "downhill, over your limit",
                 over_up: "uphill, over your limit",
                 artifact: "possible bridge/overpass reading, not a real hill",
             };
@@ -535,14 +529,12 @@
                 return (Math.atan2(dx, dy) * 180) / Math.PI;
             }
 
-            // An arrow at the middle of an over-limit stretch, pointing down the slope: the way you
-            // travel on a descent, against it on a climb.
+            // An arrow at the middle of an over-limit climb, pointing down the slope (against travel).
             function slopeArrow(feature) {
                 const c = feature.geometry.coordinates;
                 const k = Math.max(0, Math.floor(c.length / 2) - 1);
                 const travel = bearing(c[k], c[Math.min(k + 1, c.length - 1)]);
-                const downhill = feature.properties.grade_class === "over_down";
-                const angle = downhill ? travel : travel + 180;
+                const angle = travel + 180;
                 const mid = c[Math.floor(c.length / 2)];
                 const color = GRADE_COLORS[feature.properties.grade_class];
                 return L.marker([mid[1], mid[0]], {
@@ -589,7 +581,7 @@
                         const grade = p.max_grade_pct == null ? "no grade data" : "steepest " + p.max_grade_pct + "%";
                         const label = GRADE_LABELS[p.grade_class] ? GRADE_LABELS[p.grade_class] + ": " : "";
                         layer.bindTooltip(label + grade + " · " + (FACILITY_LABELS[p.bike_facility] || p.bike_facility), { sticky: true });
-                        if (p.grade_class === "over_down" || p.grade_class === "over_up") slopeArrow(f).addTo(routeLayer);
+                        if (p.grade_class === "over_up") slopeArrow(f).addTo(routeLayer);
                     },
                 }).addTo(routeLayer);
                 const stops = geojson.properties.stops;
@@ -694,15 +686,13 @@
                 if (!spots || !spots.length) return null;
                 const box = el("div", "spots");
                 box.appendChild(
-                    el("div", "spots-title", "Steep spots (limits: " + limits.max_uphill_pct + "% up, " + limits.max_downhill_pct + "% down)"),
+                    el("div", "spots-title", "Steep climbs (limit: " + limits.max_uphill_pct + "%)"),
                 );
                 for (const s of spots) {
-                    const down = s.direction === "downhill";
-                    const item = el("button", "spot " + (down ? "down" : "up"));
-                    const change = down ? "drops " + s.elevation_change_m + " m" : "climbs " + s.elevation_change_m + " m";
-                    item.innerHTML = '<span class="icon">' + (down ? "⬇" : "⬆") + "</span><span></span>";
+                    const item = el("button", "spot up");
+                    item.innerHTML = '<span class="icon">⬆</span><span></span>';
                     item.lastChild.textContent =
-                        (down ? "Downhill " : "Uphill ") + s.max_grade_pct + "% · " + s.length_m + " m · " + change +
+                        "Uphill " + s.max_grade_pct + "% · " + s.length_m + " m · climbs " + s.elevation_change_m + " m" +
                         " · " + s.street + " (mile " + s.at_mile + ")" +
                         (s.walkable_climb ? " · short enough to walk" : "") +
                         (s.bike_facility === "none" ? " · no bike lane" : "");

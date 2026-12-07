@@ -21,3 +21,30 @@ def test_export_refused_until_approved(monkeypatch):
     gpx.approve("abc")
     with pytest.raises(NotImplementedError):  # writer still a stub
         gpx.to_gpx("abc", {})
+
+
+def test_survey_scores_map_to_profile():
+    import rider_profile
+    from grade import ELEVATION_LIMITS
+
+    flat_slow = rider_profile.from_survey(rider_profile.SurveyAnswers(elevation=1, speed=1, scenery=5))
+    assert flat_slow.max_uphill_pct == ELEVATION_LIMITS[1]["max_uphill_pct"]
+    assert flat_slow.hill_weight == 1.0 and flat_slow.scenery_weight == 1.0
+    assert flat_slow.max_detour_ratio == 1.5
+
+    hilly_fast = rider_profile.from_survey(rider_profile.SurveyAnswers(elevation=5, speed=5, scenery=1))
+    assert hilly_fast.max_uphill_pct == ELEVATION_LIMITS[5]["max_uphill_pct"]
+    assert hilly_fast.hill_weight == 0.0 and hilly_fast.scenery_weight == 0.0
+    assert hilly_fast.max_detour_ratio < flat_slow.max_detour_ratio
+    assert hilly_fast.protected_lane_weight < flat_slow.protected_lane_weight
+
+
+def test_survey_scores_default_to_neutral_and_reject_out_of_range():
+    import pydantic
+
+    import rider_profile
+
+    a = rider_profile.SurveyAnswers()
+    assert (a.elevation, a.speed, a.scenery) == (3, 3, 3)
+    with pytest.raises(pydantic.ValidationError):
+        rider_profile.SurveyAnswers(elevation=6)

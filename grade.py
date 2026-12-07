@@ -1,9 +1,10 @@
-"""Grade analysis for a route: resample it, look up elevations, and find stretches too steep for the rider.
+"""Grade analysis for a route: resample it, look up elevations, and find climbs too steep for the rider.
 
 Carried over from Project 1 (rollerblade-router). The math is unchanged; the limits are placeholders
 until the survey profile sets them (see rider_profile.RiderProfile).
 
-Grades are percent, signed by travel direction: positive is uphill, negative is downhill.
+Grades are percent, signed by travel direction: positive is uphill, negative is downhill. Only climbs
+are ever flagged: on a bike, descents are not a constraint.
 """
 
 import math
@@ -13,32 +14,37 @@ from dataclasses import dataclass
 from elevation import get_elevations
 
 
-# Default grade limits (percent) by rider level. These are Project 1's skating values, kept so the
-# tests and tools have something to run against. TODO: retune for bikes and let the rider profile
-# override them.
-RIDER_LEVELS = {
-    "beginner": {"max_uphill_pct": 4, "max_downhill_pct": 3},
-    "intermediate": {"max_uphill_pct": 6, "max_downhill_pct": 5},
-    "advanced": {"max_uphill_pct": 10, "max_downhill_pct": 8},
-}
-
-
 SPACING_M = 5  # resample the route every this many meters
 SHORT_WINDOW_M = 10  # catches brief steep stretches
 LONG_WINDOW_M = 30  # measures sustained hills
 ARTIFACT_PCT = 12  # steeper than this is probably a bridge/overpass, not a real hill
-MERGE_GAP_M = 10  # join same-direction stretches closer than this
-MIN_CHANGE_M = 1.0  # ignore hills that climb or drop less than this: too little to build speed
+MERGE_GAP_M = 10  # join climbs closer than this
+MIN_CHANGE_M = 1.0  # ignore climbs that gain less than this
+
+
+# Grade limits (percent) for bikes by the survey's elevation score: 1 = flat, 5 = bring it on.
+# Anchored on bike-facility design guidance: 5% is the desirable maximum for any length, steeper is
+# acceptable only for short distances. Sized for a Citi Bike classic (heavy, 3 gears).
+# Only climbs are limited: a bike can brake, so descents are never flagged. 5 tops out at ARTIFACT_PCT: anything steeper is already set aside as a likely data
+# artifact, so 5 in effect has no grade limit.
+ELEVATION_LIMITS = {
+    1: {"max_uphill_pct": 3},  # barely noticeable on a Citi Bike
+    2: {"max_uphill_pct": 5},  # the guidance's any-length maximum
+    3: {"max_uphill_pct": 7},  # neutral default: short steep blocks are OK
+    4: {"max_uphill_pct": 9},
+    5: {"max_uphill_pct": ARTIFACT_PCT},
+}
 
 
 @dataclass
 class Stretch:
-    direction: str  # "up" or "down"
+    """A climb over the rider's limit."""
+
     start_m: float  # distance along the route
     end_m: float
     max_grade_pct: float  # steepest short-window grade, as a positive number
     sustained_grade_pct: float  # steepest long-window grade, as a positive number
-    elevation_change_m: float  # meters climbed (up) or dropped (down) across the stretch
+    elevation_change_m: float  # meters climbed across the stretch
     street: str
     prev_street: str | None  # the streets before and after, as rough cross streets
     next_street: str | None
@@ -130,82 +136,70 @@ def analyze_route(steps: list[dict], elevation_fn=get_elevations) -> RouteAnalys
     )
 
 
-def _direction(short: float | None, long: float | None, max_up: float, max_down: float) -> str | None:
-    """'up' or 'down' if either window exceeds that direction's limit at this point, else None."""
-    grades = [g for g in (short, long) if g is not None]
-    if any(g > max_up for g in grades):
-        return "up"
-    if any(g < -max_down for g in grades):
-        return "down"
-    return None
-
-
-# A hill continues while the grade stays steeper than this. Gentler than ~1.5%, rolling resistance
-# keeps the rider from picking up speed, so that ground does not add to the drop. Tunable (was tuned for skates).
+# A climb continues while the grade stays steeper than this, so a stretch covers the whole climb, not
+# just its steepest part. Tunable (was tuned for skates).
 HILL_PCT = 1.5
 
 
-def _hill_extent(a: RouteAnalysis, lo: int, hi: int, sign: int) -> tuple[int, int]:
-    """Widen [lo, hi] while the route keeps going the same way (up for sign 1, down for -1)."""
+def _climb_extent(a: RouteAnalysis, lo: int, hi: int) -> tuple[int, int]:
+    """Widen [lo, hi] while the route keeps climbing."""
     g = a.short_pct
-    while lo > 0 and g[lo - 1] is not None and sign * g[lo - 1] > HILL_PCT:
+    while lo > 0 and g[lo - 1] is not None and g[lo - 1] > HILL_PCT:
         lo -= 1
-    while hi < len(g) - 1 and g[hi + 1] is not None and sign * g[hi + 1] > HILL_PCT:
+    while hi < len(g) - 1 and g[hi + 1] is not None and g[hi + 1] > HILL_PCT:
         hi += 1
     return lo, hi
 
 
-def find_stretches(a: RouteAnalysis, max_up: float, max_down: float) -> list[Stretch]:
-    """Stretches where the short or long grade exceeds the limits, in route order.
+def find_stretches(a: RouteAnalysis, max_up: float) -> list[Stretch]:
+    """Climbs where the short or long grade exceeds max_up, in route order. Descents are never flagged.
 
-    Stretches that change elevation by less than MIN_CHANGE_M are left out.
+    Climbs that gain less than MIN_CHANGE_M are left out.
     """
-    labels = [_direction(s, l, max_up, max_down) for s, l in zip(a.short_pct, a.long_pct)]
+    over = [any(g is not None and g > max_up for g in (s, l)) for s, l in zip(a.short_pct, a.long_pct)]
 
-    # Runs of consecutive points with the same label, as [direction, first_index, last_index].
+    # Runs of over-limit points, as [first_index, last_index]; short gaps are bridged.
     runs = []
-    for i, label in enumerate(labels):
-        if label is None:
+    for i, flagged in enumerate(over):
+        if not flagged:
             continue
-        if runs and runs[-1][0] == label and a.dist_m[i] - a.dist_m[runs[-1][2]] <= MERGE_GAP_M + SPACING_M:
-            runs[-1][2] = i
+        if runs and a.dist_m[i] - a.dist_m[runs[-1][1]] <= MERGE_GAP_M + SPACING_M:
+            runs[-1][1] = i
         else:
-            runs.append([label, i, i])
+            runs.append([i, i])
 
     half = max(1, round(SHORT_WINDOW_M / 2 / SPACING_M))
     elev = a.elevations
-    # Speed builds over the whole hill, not just its steepest part: find where each climb or descent
-    # begins and levels off. Steep runs on the same hill become one stretch, not several fragments
-    # that each claim the whole hill's drop.
-    hills = []
-    for direction, i, j in runs:
+    # Steep runs on the same climb become one stretch, not several fragments that each claim the
+    # whole climb's gain.
+    climbs = []
+    for i, j in runs:
         # Each point's grade spans half a window either side, so the stretch does too.
         lo, hi = max(0, i - half), min(len(a.dist_m) - 1, j + half)
-        h0, h1 = _hill_extent(a, lo, hi, 1 if direction == "up" else -1)
-        if hills and hills[-1]["direction"] == direction and lo <= hills[-1]["h1"]:
-            hills[-1].update(j=j, hi=hi, h1=max(hills[-1]["h1"], h1))
+        h0, h1 = _climb_extent(a, lo, hi)
+        if climbs and lo <= climbs[-1]["h1"]:
+            climbs[-1].update(j=j, hi=hi, h1=max(climbs[-1]["h1"], h1))
         else:
-            hills.append({"direction": direction, "i": i, "j": j, "lo": lo, "hi": hi, "h0": h0, "h1": h1})
+            climbs.append({"i": i, "j": j, "lo": lo, "hi": hi, "h0": h0, "h1": h1})
 
     stretches = []
-    for hill in hills:
-        direction, i, j, lo, hi, h0, h1 = (hill[k] for k in ("direction", "i", "j", "lo", "hi", "h0", "h1"))
-        short = [abs(g) for g in a.short_pct[i:j + 1] if g is not None]
-        long = [abs(g) for g in a.long_pct[i:j + 1] if g is not None]
-        change = abs(elev[h1] - elev[h0]) if elev[h1] is not None and elev[h0] is not None else 0.0
+    for c in climbs:
+        i, j, lo, hi, h0, h1 = (c[k] for k in ("i", "j", "lo", "hi", "h0", "h1"))
+        short = [g for g in a.short_pct[i:j + 1] if g is not None]
+        long = [g for g in a.long_pct[i:j + 1] if g is not None]
+        gain = elev[h1] - elev[h0] if elev[h1] is not None and elev[h0] is not None else 0.0
+        if gain < MIN_CHANGE_M:
+            continue
         street = Counter(a.streets[lo:hi + 1]).most_common(1)[0][0]
         before = [s for s in a.streets[:lo] if s != street]
         after = [s for s in a.streets[hi + 1:] if s != street]
-        if change < MIN_CHANGE_M:
-            continue
         max_grade = max(short, default=0.0)
         stretches.append(Stretch(
-            direction=direction,
             start_m=a.dist_m[lo],
             end_m=a.dist_m[hi],
             max_grade_pct=round(max_grade, 1),
             sustained_grade_pct=round(max(long, default=0.0), 1),
-            elevation_change_m=round(change, 1),
+            elevation_change_m=round(gain, 1),
             street=street,
             prev_street=before[-1] if before else None,
             next_street=after[0] if after else None,
@@ -214,15 +208,12 @@ def find_stretches(a: RouteAnalysis, max_up: float, max_down: float) -> list[Str
     return stretches
 
 
-def steepest(a: RouteAnalysis, direction: str) -> tuple[float, str | None]:
-    """Steepest real stretch in one direction: its short-window grade (as a positive %) and street.
+def steepest_climb(a: RouteAnalysis) -> tuple[float, str | None]:
+    """Steepest real climb: its short-window grade and street.
 
-    Uses the same rules as find_stretches, so bumps under min_change_m and likely artifacts are skipped.
+    Uses the same rules as find_stretches, so bumps under MIN_CHANGE_M and likely artifacts are skipped.
     """
-    candidates = [
-        s for s in find_stretches(a, max_up=1.0, max_down=1.0)
-        if s.direction == direction and not s.possible_artifact
-    ]
+    candidates = [s for s in find_stretches(a, max_up=1.0) if not s.possible_artifact]
     if not candidates:
         return 0.0, None
     best = max(candidates, key=lambda s: s.max_grade_pct)
@@ -243,27 +234,26 @@ def data_gaps(a: RouteAnalysis) -> list[dict]:
     return gaps
 
 
-# A climb this small can be walked (or ground out in a low gear), so it doesn't fail a level.
-# Downhills are never excused. TODO: revisit for bikes.
+# A climb this small can be walked (or ground out in a low gear), so it doesn't fail a score.
 WALKABLE_CLIMB_M = 3.0
 WALKABLE_CLIMB_LENGTH_M = 75
 
 
 def is_walkable_climb(s: Stretch) -> bool:
-    return s.direction == "up" and s.elevation_change_m <= WALKABLE_CLIMB_M and s.length_m <= WALKABLE_CLIMB_LENGTH_M
+    return s.elevation_change_m <= WALKABLE_CLIMB_M and s.length_m <= WALKABLE_CLIMB_LENGTH_M
 
 
-def suitability(a: RouteAnalysis) -> dict[str, dict]:
-    """For each rider level: {"verdict": "yes" | "no" | "unknown", "short_climbs_to_walk": n}.
+def suitability(a: RouteAnalysis) -> dict[int, dict]:
+    """For each elevation score (1-5): {"verdict": "yes" | "no" | "unknown", "short_climbs_to_walk": n}.
 
-    "no": a downhill over the level's limit, or a climb too long or high to walk.
+    "no": a climb over the score's limit that is too long or high to walk. Descents never fail.
     "unknown": nothing over the limits, but parts of the route have no elevation data.
-    Likely artifacts (bridges, overpasses) don't count against a level.
+    Likely artifacts (bridges, overpasses) don't count against a score.
     """
     gaps = bool(data_gaps(a))
     out = {}
-    for level, limits in RIDER_LEVELS.items():
-        over = [s for s in find_stretches(a, limits["max_uphill_pct"], limits["max_downhill_pct"]) if not s.possible_artifact]
+    for level, limits in ELEVATION_LIMITS.items():
+        over = [s for s in find_stretches(a, limits["max_uphill_pct"]) if not s.possible_artifact]
         walkable = [s for s in over if is_walkable_climb(s)]
         verdict = "no" if len(walkable) < len(over) else "unknown" if gaps else "yes"
         out[level] = {"verdict": verdict, "short_climbs_to_walk": len(walkable)}

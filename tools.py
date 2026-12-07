@@ -60,7 +60,6 @@ def _stretch_summary(s: grade.Stretch, tiers: list[str], dist_m: list[float]) ->
     return {
         "street": s.street,
         "between": between or None,
-        "direction": "downhill" if s.direction == "down" else "uphill",
         "max_grade_pct": s.max_grade_pct,
         "sustained_grade_pct": s.sustained_grade_pct,
         "length_m": round(s.length_m),
@@ -76,15 +75,15 @@ def plan_bike_route(
     origin: str,
     destination: str,
     waypoints: list[str] | None = None,
-    max_uphill_pct: float = 4,
-    max_downhill_pct: float = 3,
+    max_uphill_pct: float = 5,
     avoid: list[str] | None = None,
 ) -> str:
     """Plan bike routes between places and check every stretch's grade and bike-lane coverage.
 
     Returns up to 3 routes (fewer when waypoints are given), best first. Each has a route_id for
-    get_grade_details, its distance and time, the share on protected bike lanes, the steepest climb
-    and descent, stretches over the limits, and a verdict for beginner/intermediate/advanced riders.
+    get_grade_details, its distance and time, the share on protected bike lanes, the steepest climb,
+    climbs over the limits, and a verdict for each survey elevation score (1 = flat
+    only, 5 = any hills).
     For a loop, pass the same place as origin and destination and add waypoints. For an out-and-back,
     use one waypoint at the turnaround.
 
@@ -96,7 +95,6 @@ def plan_bike_route(
         waypoints: Places to pass through in order, in the same forms. Use these to steer around a
             hill or onto a protected lane.
         max_uphill_pct: Steepest climb the rider accepts, in percent (from the rider profile).
-        max_downhill_pct: Steepest descent the rider accepts, in percent (from the rider profile).
         avoid: Corridor names the rider wants to stay off, as NYC DOT names them, e.g.
             ["Hudson River Greenway"]. Each route reports how many miles it still uses them; steer
             off with waypoints on a parallel street.
@@ -110,7 +108,7 @@ def plan_bike_route(
     lanes = bike_lanes.load()
     try:
         routes = stadia.compute_bike_routes(
-            stops, use_hills=0.0 if max_downhill_pct <= 5 else 0.3, alternates=0 if waypoints else 2)
+            stops, use_hills=0.0 if max_uphill_pct <= 5 else 0.3, alternates=0 if waypoints else 2)
     except MapsError as e:
         return _error(str(e))
     if not routes:
@@ -122,17 +120,17 @@ def plan_bike_route(
         a = grade.analyze_route(r["steps"])
         tiers = lanes.match(a.points) if lanes else ["none"] * len(a.points)
         tiers, lane_sources = osm_lanes.fill(a.points, tiers)
-        stretches = grade.find_stretches(a, max_uphill_pct, max_downhill_pct)
+        stretches = grade.find_stretches(a, max_uphill_pct)
         real = [s for s in stretches if not s.possible_artifact]
         blocking = [s for s in real if not grade.is_walkable_climb(s)]
         gaps = grade.data_gaps(a)
         meets = False if blocking else "unknown" if gaps else True
-        up, down = grade.steepest(a, "up"), grade.steepest(a, "down")
+        up = grade.steepest_climb(a)
         on_avoided = lanes.miles_on(avoid, a.points, a.dist_m) if (lanes and avoid) else 0.0
 
         route_id = _store({
             "route": r, "analysis": a, "tiers": tiers, "stops": stops,
-            "limits": {"max_uphill_pct": max_uphill_pct, "max_downhill_pct": max_downhill_pct},
+            "limits": {"max_uphill_pct": max_uphill_pct},
         })
         summary = {
             "route_id": route_id,
@@ -142,14 +140,12 @@ def plan_bike_route(
             "bike_facilities": bike_lanes.shares(tiers, a.dist_m),
             "lane_data_sources": sorted({s for s in lane_sources if s}) or ["none matched"],
             "steepest_climb": {"grade_pct": up[0], "street": up[1]},
-            "steepest_descent": {"grade_pct": down[0], "street": down[1]},
             "stretches_over_limits": {
-                "downhill": sum(s.direction == "down" for s in real),
-                "uphill_too_long_to_walk": sum(s.direction == "up" for s in blocking),
+                "uphill_too_long_to_walk": len(blocking),
                 "short_climbs_to_walk": len(real) - len(blocking),
             },
             "meets_limits": meets,
-            "suitable_for": {lvl: v["verdict"] for lvl, v in grade.suitability(a).items()},
+            "suitable_for_elevation_score": {str(s): v["verdict"] for s, v in grade.suitability(a).items()},
             "streets_in_order": list(dict.fromkeys(s["street"] for s in r["steps"] if s["street"])),
         }
         if stretches and len(real) < len(stretches):
@@ -164,12 +160,12 @@ def plan_bike_route(
     results.sort(key=lambda s: (s["meets_limits"] is not True, -s["bike_facilities"].get("protected", 0), s["miles"]))
     out = {
         "resolved_places": [p["name"] for p in stops],
-        "limits": {"max_uphill_pct": max_uphill_pct, "max_downhill_pct": max_downhill_pct},
+        "limits": {"max_uphill_pct": max_uphill_pct},
         "routes": results,
     }
     if all(s["meets_limits"] is not True for s in results):
-        worst = results[0]["steepest_descent"]
-        out["note"] = (f"No route meets the limits (e.g. a {worst['grade_pct']}% descent on {worst['street']}). "
+        worst = results[0]["steepest_climb"]
+        out["note"] = (f"No route meets the limits (e.g. a {worst['grade_pct']}% climb on {worst['street']}). "
                        "Call get_grade_details on the best route_id and add a waypoint to steer around the problem stretch.")
     if avoid and any(s["miles_on_avoided_corridors"] > 0.1 for s in results):
         out["note_avoid"] = ("Some routes use the avoided corridors (see miles_on_avoided_corridors). "
@@ -190,10 +186,10 @@ def get_grade_details(route_id: str) -> str:
     if not record:
         return _error(f"route_id {route_id} not found. Call plan_bike_route first.")
     a, tiers, limits = record["analysis"], record["tiers"], record["limits"]
-    stretches = grade.find_stretches(a, limits["max_uphill_pct"], limits["max_downhill_pct"])
+    stretches = grade.find_stretches(a, limits["max_uphill_pct"])
     over_limits = bool(stretches)
     if not stretches:
-        stretches = sorted(grade.find_stretches(a, 1.5, 1.5), key=lambda s: -s.max_grade_pct)[:3]
+        stretches = sorted(grade.find_stretches(a, 1.5), key=lambda s: -s.max_grade_pct)[:3]
     return json.dumps({
         "route_id": route_id,
         "limits": limits,
@@ -229,7 +225,7 @@ def find_place(query: str) -> str:
 def route_geojson(route_id: str) -> dict | None:
     """A planned route as GeoJSON for the map: one feature per run of similar grade and lane type.
 
-    "over_down" / "over_up" mark the same stretches the tools report as over the limits, so the
+    "over_up" marks the same climbs the tools report as over the limits, so the
     map and the chat agree; "artifact" marks likely bridge or overpass readings. properties.steep_spots
     lists those stretches, with which way each one slopes and where it is.
     """
@@ -237,7 +233,7 @@ def route_geojson(route_id: str) -> dict | None:
     if not record:
         return None
     a, tiers, limits = record["analysis"], record["tiers"], record["limits"]
-    stretches = grade.find_stretches(a, limits["max_uphill_pct"], limits["max_downhill_pct"])
+    stretches = grade.find_stretches(a, limits["max_uphill_pct"])
 
     def stretch_at(d: float):
         return next((s for s in stretches if s.start_m <= d <= s.end_m), None)
@@ -246,16 +242,16 @@ def route_geojson(route_id: str) -> dict | None:
     for i in range(len(a.points) - 1):
         g, s = a.short_pct[i], stretch_at(a.dist_m[i])
         if s:
-            cls = "artifact" if s.possible_artifact else "over_down" if s.direction == "down" else "over_up"
+            cls = "artifact" if s.possible_artifact else "over_up"
         else:
-            cls = "nodata" if g is None else "moderate" if abs(g) >= 2 else "flat"
+            cls = "nodata" if g is None else "moderate" if g >= 2 else "flat"  # descents count as flat
         key = (cls, tiers[i])
         if run is None or run["key"] != key:
             run = {"key": key, "coords": [[a.points[i][1], a.points[i][0]]], "grades": []}
             features.append(run)
         run["coords"].append([a.points[i + 1][1], a.points[i + 1][0]])
         if g is not None:
-            run["grades"].append(abs(g))
+            run["grades"].append(max(g, 0.0))  # steepest climb in the run
 
     def where(d: float) -> list[float]:
         i = min(range(len(a.dist_m)), key=lambda k: abs(a.dist_m[k] - d))
