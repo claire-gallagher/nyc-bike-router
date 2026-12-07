@@ -142,7 +142,7 @@ Same setup as Project 1: continuous deployment from GitHub to Cloud Run, with `d
 2. In Cloud Run, choose **Connect repository**, then Developer Connect and this repo's `main` branch, built with a buildpack. When creating the service, set:
    - **Entrypoint:** `uvicorn app:app --host 0.0.0.0 --port $PORT`
    - **Volume:** the Cloud Storage bucket, read-only, mounted at `/data`, plus the env var `DATA_DIR=/data`
-   - **Secrets as env vars:** `STADIA_API_KEY` and `NYC_GEOCLIENT_KEY`
+   - **Secrets as env vars:** `STADIA_API_KEY` from `bike-stadia-api-key` and `NYC_GEOCLIENT_KEY` from `bike-nyc-geoclient-key` (latest)
    - **Max instances 1**, because planned routes live in memory
    - **Memory 2 GiB.** The elevation raster, tree index and park shapes take about 550 MB once a route is planned, over the 512 MiB default
    - **Authentication:** require authentication with Identity-Aware Proxy, principal `columbia.edu`

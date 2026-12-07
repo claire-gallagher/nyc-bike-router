@@ -29,6 +29,8 @@ gcloud storage rsync data "gs://$BUCKET" --exclude '.*\.staging\.tif$'
 gcloud storage buckets add-iam-policy-binding "gs://$BUCKET" \
   --member "serviceAccount:$SA" --role roles/storage.objectViewer >/dev/null
 
+# Own secret names: Project 1 (rollerblade-router) already uses stadia-api-key and nyc-geoclient-key,
+# and adding versions to those would change what its service reads.
 echo "== Storing API keys in Secret Manager"
 put_secret() {  # name, value: create the secret or add a new version, and let the service read it
   if gcloud secrets describe "$1" --project "$PROJECT" >/dev/null 2>&1; then
@@ -39,8 +41,8 @@ put_secret() {  # name, value: create the secret or add a new version, and let t
   gcloud secrets add-iam-policy-binding "$1" --member "serviceAccount:$SA" \
     --role roles/secretmanager.secretAccessor --project "$PROJECT" >/dev/null
 }
-put_secret stadia-api-key "$STADIA_API_KEY"
-put_secret nyc-geoclient-key "$NYC_GEOCLIENT_KEY"
+put_secret bike-stadia-api-key "$STADIA_API_KEY"
+put_secret bike-nyc-geoclient-key "$NYC_GEOCLIENT_KEY"
 
 echo "== Letting the service call Gemini on Vertex AI"
 gcloud projects add-iam-policy-binding "$PROJECT" --member "serviceAccount:$SA" \
@@ -50,4 +52,4 @@ echo
 echo "Done. In the Cloud Run service, set:"
 echo "  Volume:   Cloud Storage bucket $BUCKET, read-only, mounted at /data"
 echo "  Env var:  DATA_DIR=/data"
-echo "  Secrets:  STADIA_API_KEY -> stadia-api-key (latest), NYC_GEOCLIENT_KEY -> nyc-geoclient-key (latest)"
+echo "  Secrets:  STADIA_API_KEY -> bike-stadia-api-key (latest), NYC_GEOCLIENT_KEY -> bike-nyc-geoclient-key (latest)"
