@@ -1,0 +1,15 @@
+{"id": "t01", "kind": "ridge", "origin": {"name": "Apollo Theater", "lat": 40.81011, "lng": -73.94989}, "destination": {"name": "Columbia University", "lat": 40.80951, "lng": -73.96353}}
+{"id": "t02", "kind": "long, hills, bridge", "origin": {"name": "Columbia University", "lat": 40.80951, "lng": -73.96353}, "destination": {"name": "Grand Army Plaza, Brooklyn", "lat": 40.67448, "lng": -73.97017}}
+{"id": "t03", "kind": "flat, greenway", "origin": {"name": "Columbus Circle", "lat": 40.76813, "lng": -73.98140}, "destination": {"name": "Chelsea Piers", "lat": 40.74554, "lng": -74.01148}}
+{"id": "t04", "kind": "bridge", "origin": {"name": "City Hall Park", "lat": 40.71308, "lng": -74.00574}, "destination": {"name": "Brooklyn Borough Hall", "lat": 40.69264, "lng": -73.99032}}
+{"id": "t05", "kind": "bridge", "origin": {"name": "Delancey St & Clinton St", "lat": 40.71772, "lng": -73.98577}, "destination": {"name": "Bedford Ave & N 7 St, Brooklyn", "lat": 40.71784, "lng": -73.95772}}
+{"id": "t06", "kind": "Queens", "origin": {"name": "Astoria Park", "lat": 40.77565, "lng": -73.92593}, "destination": {"name": "Court Square, Long Island City", "lat": 40.74563, "lng": -73.94343}}
+{"id": "t07", "kind": "hills", "origin": {"name": "Fort Washington Ave & W 181 St", "lat": 40.85091, "lng": -73.93828}, "destination": {"name": "Inwood Hill Park", "lat": 40.87417, "lng": -73.92583}}
+{"id": "t08", "kind": "hills", "origin": {"name": "4 Ave & 9 St, Brooklyn", "lat": 40.67036, "lng": -73.98871}, "destination": {"name": "Prospect Park West & 9 St, Brooklyn", "lat": 40.66461, "lng": -73.97684}}
+{"id": "t09", "kind": "hills", "origin": {"name": "Fort Greene Park", "lat": 40.69217, "lng": -73.97642}, "destination": {"name": "Barclays Center", "lat": 40.68177, "lng": -73.97498}}
+{"id": "t10", "kind": "Bronx, hills", "origin": {"name": "Yankee Stadium", "lat": 40.82956, "lng": -73.92683}, "destination": {"name": "Fordham University", "lat": 40.86017, "lng": -73.88468}}
+{"id": "t11", "kind": "Queens, flat", "origin": {"name": "Flushing-Main St station", "lat": 40.75954, "lng": -73.83007}, "destination": {"name": "Unisphere", "lat": 40.74640, "lng": -73.84507}}
+{"id": "t12", "kind": "Staten Island, hills", "origin": {"name": "St. George Ferry Terminal", "lat": 40.64459, "lng": -74.07325}, "destination": {"name": "Snug Harbor Cultural Center", "lat": 40.64389, "lng": -74.10222}}
+{"id": "t13", "kind": "Midtown", "origin": {"name": "Grand Central Terminal", "lat": 40.75281, "lng": -73.97718}, "destination": {"name": "Union Square", "lat": 40.73542, "lng": -73.99008}}
+{"id": "t14", "kind": "long, flat", "origin": {"name": "Prospect Park Parade Ground", "lat": 40.65044, "lng": -73.97032}, "destination": {"name": "Surf Ave & Stillwell Ave, Coney Island", "lat": 40.57557, "lng": -73.98122}}
+{"id": "t15", "kind": "Bronx, steep hills", "origin": {"name": "Broadway & W 242 St, Bronx", "lat": 40.88946, "lng": -73.89827}, "destination": {"name": "W 252 St & Independence Ave, Bronx", "lat": 40.90003, "lng": -73.91084}}

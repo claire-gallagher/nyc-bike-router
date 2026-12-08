@@ -43,7 +43,7 @@ At least three concepts are required, from at least two groups, and each must be
 | Structured output | Tools and Harnesses | `rider_profile.py` (`ProfileTweaks`, `RiderProfile`); `route_agents/critic.py` (`CriticVerdict`) |
 | Generator/Critic | Multi-Agent | `route_agents/planner.py` and `route_agents/critic.py`, at most `MAX_ROUNDS` round trips |
 | Human-in-the-loop approval | Tools and Harnesses | `gpx.py` plus `POST /routes/{id}/approve`. Export returns 403 until the route is approved |
-| Offline eval suite | Evaluation | `evals/` (`cases.jsonl`, `run_evals.py`) |
+| Offline eval suite | Evaluation | `evals/` (`run_evals.py`, `score.py`, `baselines.py`, `trips.jsonl`), report served at `/evals` |
 
 Each concept must be visible in the running app and easy to point to. When one is added or moved, update the README's concept table in the same change.
 
@@ -68,7 +68,7 @@ Data rules:
 
 - Use the city's own data where it exists, with a national or OSM fallback, and say which source was used.
 - Never invent grades, lanes or coordinates. Missing data is reported as a gap, not filled in.
-- **LiDAR has two uses only:** ground truth for the eval (compared against USGS), and bridge deck heights for routing (class 17 "bridge deck" points from the 2017 point cloud, built by `scripts/prep_bridge_decks.py`). Everything else in routing uses USGS 10 m, so other cities can swap in their own deck source.
+- **LiDAR has one use only:** bridge deck heights for routing (class 17 "bridge deck" points from the 2017 point cloud, built by `scripts/prep_bridge_decks.py`). Everything else in routing uses USGS 10 m, so other cities can swap in their own deck source.
 
 ## Commands
 

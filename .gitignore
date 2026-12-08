@@ -23,3 +23,6 @@ data/
 
 # GPX files written during local testing
 *.gpx
+
+# Google Routes API responses for the eval: their terms limit storing route content
+evals/cache/

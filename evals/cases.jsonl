@@ -1,1 +1,0 @@
-{"id": "example-1", "survey": {"elevation": 2, "speed": 3, "scenery": 3}, "origin": "Broadway & W 116 St, Manhattan", "destination": "Grand Army Plaza, Brooklyn", "expect": {"max_uphill_pct": 5, "min_protected_share": 0.5}, "notes": "Placeholder case: replace with real trips."}

@@ -11,6 +11,7 @@ A bike route planner for new Citi Bike riders, all five boroughs. The rider answ
 | Structured output | Tools and Harnesses | `rider_profile.py` (`ProfileTweaks`), `route_agents/planner.py` (`PlannerAnswer`), `route_agents/critic.py` (`CriticVerdict`) | Task 1 |
 | Generator/Critic | Multi-Agent | `route_agents/critic.py` (`plan_with_review`, up to `MAX_ROUNDS` = 3) | Task 2 |
 | Human-in-the-loop approval | Tools and Harnesses | `gpx.py`, `app.py` (`POST /routes/{id}/approve`; GPX export returns 403 until approved) | Task 3 |
+| Offline eval suite | Evaluation | `evals/` (`run_evals.py`, `score.py`, `baselines.py`, `trips.jsonl`) | `/evals` on the live app |
 
 Tool calling, `RunHooks` and `SQLiteSession` came from Project 1 and aren't counted.
 

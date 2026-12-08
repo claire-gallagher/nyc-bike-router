@@ -1,14 +1,9 @@
-# Evals (stub)
+# Evals
 
-Offline checks that run without the UI. Two kinds:
+`uv run evals/run_evals.py [--parts A,B,C] [--trips t01,t02]` writes `results/report.md` and `results/report.html`, which the app serves at `/evals`.
 
-1. **Route cases** (`cases.jsonl`): origin/destination pairs per rider profile, each checked
-   deterministically: steepest grade within the profile's limits, protected-lane share, no wrong-way
-   travel on one-way lanes, detour ratio. Target is 15 to 25 cases per profile.
-2. **Data fallback** (`lidar_reference.py`, `lanes_agreement.py`, TODO): how much is lost using national or
-   crowd-sourced data instead of the city's own.
-   - Elevation: USGS 10 m vs. Project 1's 1 m NYC LiDAR on the same routes (difference in steepest
-     climb, and in which hills get flagged). LiDAR is used here only, never for routing.
-   - Lanes: share of route length where OSM and NYC DOT agree on protected / painted / shared and on direction.
+- **A. Baselines:** 15 fixed trips (`trips.jsonl`), this app's route for two riders against plain bike routing and Google's bicycle route.
+- **B. Survey sweeps:** each slider from 1 to 5 with the other two at 3. Does the route change, and in the direction the slider promises?
+- **C. Agents:** 5 trips through the live planner and critic: rounds, send-backs, time, and whether the final route meets the limit.
 
-Run (once implemented): `uv run evals/run_evals.py`
+Every route is scored by `score.py`, using the same elevation, lane, bridge and scenery code the app uses. A and B call no model. C calls Gemini. Google needs `GOOGLE_MAPS_API_KEY`; its responses are cached in `cache/` (gitignored) and only the metrics are committed. Apple Maps has no public cycling-route API.

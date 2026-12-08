@@ -192,6 +192,18 @@ def export_gpx(route_id: str):
                     headers={"Content-Disposition": f'attachment; filename="route-{route_id}.gpx"'})
 
 
+EVAL_REPORT = Path(__file__).parent / "evals" / "results" / "report.html"
+
+
+@app.get("/evals")
+def eval_report():
+    """The latest offline eval (evals/run_evals.py): this app vs plain routing and Google, survey sweeps,
+    and the planner/critic agents. Committed with the code, so the deployed app shows the same run."""
+    if not EVAL_REPORT.exists():
+        raise HTTPException(404, "No eval results yet: run uv run evals/run_evals.py")
+    return FileResponse(EVAL_REPORT)
+
+
 @app.post("/clear")
 async def clear(session_id: str | None = None):
     if session_id:
