@@ -13,6 +13,9 @@ from contextvars import ContextVar
 import threading
 import uuid
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
+
+import shapely
 
 import bike_lanes
 import bridges
@@ -94,7 +97,9 @@ def plan_bike_route(
     get_grade_details, its distance and time, the share on protected bike lanes, the steepest climb,
     climbs over the limits, a verdict for each survey elevation score (1 = flat only, 5 = any hills),
     and scenery: street trees per 100 m, the share beside parks and on greenways, which ones, and a
-    0-1 index combining them.
+    0-1 index combining them. For a rider who asked for scenery (survey 4-5), routes that detour
+    through a park or along a greenway are added (green_detour names it), as long as they stay
+    within the rider's detour allowance; extra_miles_vs_shortest says what each detour costs.
     For a loop, pass the same place as origin and destination and add waypoints. For an out-and-back,
     use one waypoint at the turnaround.
 
@@ -143,6 +148,12 @@ def plan_bike_route(
     if not routes:
         names = " to ".join(p["name"] for p in stops)
         return _error(f"No bikeable route found from {names}. Check the places with find_place, or try nearby ones.")
+    shortest = min(r["distance_m"] for r in routes)
+    if profile and profile.scenery_weight > 0.5 and not waypoints:
+        routes += _green_detours(ride_stops[0], ride_stops[-1], costing, profile.max_detour_ratio)
+    if profile:  # the speed answer's promise: nothing longer than the detour allowance
+        routes = [r for r in routes if r["distance_m"] <= profile.max_detour_ratio * shortest
+                  or r["distance_m"] == shortest]
 
     results = []
     batch = uuid.uuid4().hex[:8]  # routes from this one call, so the critic can compare alternatives
@@ -182,6 +193,10 @@ def plan_bike_route(
             "streets_in_order": list(dict.fromkeys(s["street"] for s in r["steps"] if s["street"])),
             "scenery": green,
         }
+        if r["distance_m"] - shortest > 80:
+            summary["extra_miles_vs_shortest"] = _miles(r["distance_m"] - shortest)
+        if r.get("green_detour"):
+            summary["green_detour"] = r["green_detour"]
         if stretches and len(real) < len(stretches):
             summary["possible_artifacts"] = len(stretches) - len(real)
         crossed = [{"name": b["name"] or "unnamed bridge", "at_mile": _miles(a.dist_m[b["start"]]),
@@ -205,6 +220,7 @@ def plan_bike_route(
     results.sort(key=lambda s: (s["meets_limits"] is not True,
                                 -(s["bike_facilities"].get("protected", 0) + bonus * s["scenery"].get("index", 0)),
                                 s["miles"]))
+    results = _distinct(results, MAX_RETURNED)
     out = {
         "resolved_places": [p["name"] for p in stops],
         **({"bike_share": share_info} if share_info else {}),
@@ -223,6 +239,47 @@ def plan_bike_route(
         out["note_avoid"] = ("Some routes use the avoided corridors (see miles_on_avoided_corridors). "
                              "Add waypoints on a parallel street to stay off them.")
     return json.dumps(out)
+
+
+MAX_RETURNED = 4  # routes shown to the planner: the direct ones plus green detours, best first
+SAME_ROUTE_SHARE = 0.85  # a route this much within SAME_ROUTE_M of a better one adds no real choice
+SAME_ROUTE_M = 25
+
+
+def _distinct(results: list[dict], n: int) -> list[dict]:
+    """The first n results in order, skipping any that mostly retrace a better one already kept."""
+    kept, shapes = [], []
+    for s in results:
+        pts = [bike_lanes.to_xy(lat, lng) for lat, lng in ROUTES[s["route_id"]]["analysis"].points]
+        if len(pts) < 2:
+            continue
+        line = shapely.LineString(pts)
+        if any(shapely.contains_xy(k, *zip(*pts)).mean() >= SAME_ROUTE_SHARE for k in shapes):
+            continue
+        kept.append(s)
+        shapes.append(line.buffer(SAME_ROUTE_M))
+        if len(kept) == n:
+            break
+    return kept
+
+
+def _green_detours(start: dict, end: dict, costing: dict, detour_ratio: float) -> list[dict]:
+    """Routes through the parks and greenways scenery.anchors finds within the detour allowance, each
+    tagged with green_detour. Ones that can't be routed are skipped."""
+    _, parks = scenery.load()
+    found = scenery.anchors(start, end, detour_ratio, parks, bike_lanes.load())
+
+    def route(a):
+        try:
+            rs = stadia.compute_bike_routes([start, *a["waypoints"], end], alternates=0, **costing)
+        except MapsError:
+            return None
+        if not rs:
+            return None
+        return {**rs[0], "green_detour": {"through": a["name"], "kind": a["kind"]}}
+
+    with ThreadPoolExecutor(max(1, len(found))) as pool:
+        return [r for r in pool.map(route, found) if r]
 
 
 def scenery_bonus(profile) -> float:

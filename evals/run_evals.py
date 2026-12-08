@@ -46,6 +46,8 @@ RESULTS = HERE / "results"
 RIDERS = {  # survey answers for part A
     "new rider": {"elevation": 1, "speed": 2, "scenery": 3},
     "default": {"elevation": 3, "speed": 3, "scenery": 3},
+    # Not in a hurry and wants it green: the app may go out of its way through a park or greenway.
+    "scenic explorer": {"elevation": 3, "speed": 1, "scenery": 5},
 }
 SLIDERS = ["elevation", "speed", "scenery"]
 # What moving each slider from 1 to 5 promises, as (metric, direction, tolerance): the route at 5
@@ -57,6 +59,11 @@ PROMISES = {
 }
 AGENT_TRIPS = ["t01", "t02", "t03", "t04", "t10"]
 WORKERS = 4
+
+
+def _mean(values):
+    values = [v for v in values if v is not None]
+    return statistics.mean(values) if values else None
 
 
 def load_trips(only: list[str] | None = None) -> list[dict]:
@@ -85,7 +92,8 @@ def ours(trip: dict, answers: dict, lanes) -> dict:
     best = out["routes"][0]
     record = tools.ROUTES[best["route_id"]]
     return {**score_analysis(record["analysis"], profile.max_uphill_pct, lanes),
-            "minutes": best["minutes"], "route": "/".join(best["streets_in_order"][:12])}
+            "minutes": best["minutes"], "route": "/".join(best["streets_in_order"][:12]),
+            "green_detour": (best.get("green_detour") or {}).get("through")}
 
 
 def baseline(kind: str, trip: dict, limit: float, lanes) -> dict:
@@ -132,7 +140,10 @@ def part_a(trips: list[dict], lanes) -> dict:
                 "climb_m": statistics.mean(r["climb_m"] for r in ok),
                 "protected_share": statistics.mean(r["protected_share"] for r in ok),
                 "no_lane_share": statistics.mean(r["no_lane_share"] for r in ok),
-                "scenery_index": statistics.mean(r["scenery_index"] for r in ok if r["scenery_index"] is not None),
+                "scenery_index": _mean(r["scenery_index"] for r in ok),
+                "park_or_greenway": _mean(max(r["park_share"] or 0, r["greenway_share"] or 0) for r in ok
+                                          if r["park_share"] is not None),
+                "green_detours": sum(bool(r.get("green_detour")) for r in ok),
                 "miles": statistics.mean(r["miles"] for r in ok),
             })
     return {"rows": rows, "summary": summary}
@@ -177,7 +188,7 @@ def part_b(trips: list[dict], lanes) -> dict:
         means = {v: {} for v in range(1, 6)}
         for v in range(1, 6):
             ok = [r for r in rows if r["slider"] == slider and r["value"] == v and "error" not in r]
-            for metric in ("steepest_climb_pct", "climb_m", "miles", "minutes", "protected_share", "scenery_index"):
+            for metric in ("steepest_climb_pct", "climb_m", "miles", "minutes", "protected_share", "scenery_index", "park_share"):
                 vals = [r[metric] for r in ok if r.get(metric) is not None]
                 means[v][metric] = statistics.mean(vals) if vals else None
             if slider == "elevation":
@@ -282,22 +293,26 @@ def report(results: dict) -> tuple[str, str]:
             "the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks).")
     if "A" in results:
         add("Part A: this app vs plain routing and Google", head + " Climb limits come from the survey: new rider "
-            "(hills 1, speed 2) = 3%, default (all 3s) = 7%. A long climb is one over the limit that is too long "
+            "(hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The "
+            "scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway "
+            "(a green detour). A long climb is one over the limit that is too long "
             "to walk.")
         rows = [[s["rider"], s["system"], s["trips"], _fmt(s.get("meets_limit"), True),
                  _fmt(s.get("long_climbs_over_limit")), _fmt(s.get("steepest_climb_pct")), _fmt(s.get("climb_m")),
                  _fmt(s.get("protected_share"), True), _fmt(s.get("no_lane_share"), True),
-                 _fmt(s.get("scenery_index")), _fmt(s.get("miles"))]
+                 _fmt(s.get("scenery_index")), _fmt(s.get("park_or_greenway"), True),
+                 _fmt(s.get("green_detours")), _fmt(s.get("miles"))]
                 for s in results["A"]["summary"]]
         add("Averages over trips", table=(["Rider", "Route from", "Trips", "Meets climb limit", "Long climbs (total)",
                                             "Steepest climb %", "Climbing m", "Protected lane", "No lane",
-                                            "Scenery 0-1", "Miles"], rows))
+                                            "Scenery 0-1", "Beside park or on greenway", "Green detours", "Miles"],
+                                           rows))
         rows = [[r["trip"], r["rider"], r["system"], _fmt(r.get("meets_limit")), _fmt(r.get("steepest_climb_pct")),
                  _fmt(r.get("protected_share"), True), _fmt(r.get("scenery_index")), _fmt(r.get("miles")),
-                 r.get("error", "")]
+                 r.get("green_detour") or "", r.get("error", "")]
                 for r in results["A"]["rows"]]
         add("Per trip", table=(["Trip", "Rider", "Route from", "Meets limit", "Steepest %", "Protected",
-                                "Scenery", "Miles", "Error"], rows))
+                                "Scenery", "Miles", "Detour through", "Error"], rows))
     if "B" in results:
         add("Part B: does each survey slider change the route the way it promises?",
             "One slider at a time from 1 to 5, the other two at 3, own bike. A promise holds on a trip when the "
@@ -310,9 +325,9 @@ def report(results: dict) -> tuple[str, str]:
                              metric, f"{c['held']} held, {c['broken']} broken"])
         add("Summary", table=(["Slider", "Trips where the route changed", "Promise checked on", "Result"], rows))
         for s in results["B"]["summary"]:
-            metrics = ["steepest_climb_pct", "climb_m", "miles", "minutes", "protected_share", "scenery_index"] + \
+            metrics = ["steepest_climb_pct", "climb_m", "miles", "minutes", "protected_share", "scenery_index", "park_share"] + \
                 (["meets_limit"] if s["slider"] == "elevation" else [])
-            rows = [[v] + [_fmt(s["means"][str(v)][m], m in ("protected_share", "meets_limit")) for m in metrics]
+            rows = [[v] + [_fmt(s["means"][str(v)][m], m in ("protected_share", "park_share", "meets_limit")) for m in metrics]
                     for v in range(1, 6)]  # keys are strings after the JSON round trip
             add(f"{s['slider']} slider: averages at each value", table=(["Value"] + metrics, rows))
     if "C" in results:

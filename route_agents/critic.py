@@ -20,7 +20,9 @@ The loop stops when the verdict accepts, after MAX_ROUNDS, or when a round fixes
 must-fix issues is progress; the same or more is not). Anything still wrong in the answer the rider
 gets is listed under it, never dropped.
 
-Not checked yet: detour length against the profile's max_detour_ratio, and scenery.
+For a rider who asked for scenery, a clearly greener route from the same call that is as safe is a
+must-fix. Detour length isn't checked here: plan_bike_route already drops routes longer than the
+profile's max_detour_ratio allows.
 """
 
 import asyncio

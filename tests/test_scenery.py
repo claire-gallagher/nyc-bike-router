@@ -67,10 +67,25 @@ def test_greenway_share_comes_from_dot_gwsystem(tmp_path):
     out = scenery.measure(pts, dist, trees=trees((50, 5)), parks=scenery.Parks([park("P", 0, 100)]), lanes=lanes)
     reach = bike_lanes.MATCH_M / 400  # matching reaches a little past each end
     assert out["greenway_share"] == pytest.approx(0.5 + reach, abs=0.02) and out["greenways"] == ["Hudson River Greenway"]
-    # Index: half tree cover (1 tree in 400 m = 0.25/100 m), half the share beside the park (0-100 m)
-    # or on the greenway (200-400 m), each reaching a little past its ends.
+    # Index: half the share beside the park (0-100 m) or on the greenway (200-400 m), each reaching a
+    # little past its ends; half tree cover, where those stretches count as fully green and the street
+    # stretch between them has no trees (the one tree is inside the park).
     green = 0.25 + 0.5 + 2 * reach
-    assert out["index"] == pytest.approx(0.5 * 0.25 / scenery.TREES_FULL + 0.5 * green, abs=0.03)
+    assert out["index"] == pytest.approx(green, abs=0.03)
+
+
+def test_a_park_with_no_inventoried_trees_still_counts_as_green(tmp_path):
+    """The tree inventory is of street trees: Central Park's interior has almost none in it."""
+    pts, dist = route()
+    no_lanes = greenway_lanes(tmp_path, "G", 5000, 5010)
+    in_park = scenery.measure(pts, dist, trees=trees((9000, 0)), parks=scenery.Parks([park("Central Park", 0, 400)]), lanes=no_lanes)
+    street = scenery.measure(pts, dist, trees=trees((9000, 0)), parks=scenery.Parks([park("Far", 5000, 5100)]), lanes=no_lanes)
+    assert in_park["trees_per_100m"] == 0 and in_park["index"] == 1.0
+    assert street["index"] == 0.0
+    # A tree-lined street with no park scores on its trees alone: 15 trees per 100 m is full cover.
+    lined = trees(*[(d, 8) for d in range(0, 401, 6)])
+    assert scenery.measure(pts, dist, trees=lined, parks=scenery.Parks([park("Far", 5000, 5100)]),
+                           lanes=no_lanes)["index"] == pytest.approx(0.5, abs=0.02)
 
 
 def test_missing_layers_are_reported_not_scored(tmp_path):
@@ -82,6 +97,7 @@ def test_missing_layers_are_reported_not_scored(tmp_path):
 @pytest.fixture
 def two_routes(fakes, monkeypatch):
     """plan_bike_route returns two equal routes; the second is greener."""
+    monkeypatch.setattr(tools, "SAME_ROUTE_SHARE", 1.01)  # the fakes share one line: keep both anyway
     monkeypatch.setattr(stadia, "compute_bike_routes",
                         lambda stops, **kw: [fake_route([(500, 0)], "Plain Street"), fake_route([(500, 0)], "Park Drive")])
     greens = iter([{"index": 0.2, "trees_per_100m": 3.0}, {"index": 0.8, "trees_per_100m": 12.0}])
@@ -112,3 +128,72 @@ def test_critic_sends_back_a_plainer_pick_for_a_scenery_lover(two_routes):
     assert i.severity == "must_fix" and "Park Drive" in i.detail
     neutral = rp.from_survey(rp.SurveyAnswers(scenery=3, use_bike_share=False))
     assert not [i for i in critic.check_route(plain["route_id"], neutral)[0] if i.kind == "scenery"]
+
+
+# --- Green detours ---
+
+TRIP = ({"name": "A", "lat": START[0], "lng": START[1]},
+        {"name": "B", "lat": at(1000)[0], "lng": at(1000)[1]})  # 1 km due north
+
+
+def test_a_park_beside_the_trip_is_a_detour_when_there_is_time(tmp_path):
+    p = scenery.Parks([park("Big Park", 200, 800, west_m=150, east_m=300)])  # 150 m east, 600 m long
+    [a] = scenery.anchors(*TRIP, detour_ratio=1.5, parks=p)
+    assert a["kind"] == "park" and a["name"] == "Big Park"
+    assert 500 <= a["green_m"] <= 700  # ridden from its south end to its north end
+    entry, inside, exit_ = a["waypoints"]
+    assert entry["lat"] < inside["lat"] < exit_["lat"]  # in the direction of travel, through the middle
+    assert inside["lng"] > entry["lng"] + 40 / M_PER_DEG_LNG  # well inside, not on the edge by the street
+
+
+def test_no_detour_when_running_late():
+    p = scenery.Parks([park("Big Park", 200, 800, west_m=150, east_m=300)])
+    assert scenery.anchors(*TRIP, detour_ratio=1.05, parks=p) == []  # 150 m out and back is over 5%
+
+
+def test_small_and_far_parks_are_skipped():
+    p = scenery.Parks([park("Pocket Park", 400, 450, west_m=20, east_m=60),  # 0.2 ha
+                       park("Broadway Malls", 0, 1000, west_m=40, east_m=60),  # 2 ha, but a 20 m median
+                       park("Far Park", 200, 800, west_m=900, east_m=1100)])  # outside the 1.5x ellipse
+    assert scenery.anchors(*TRIP, detour_ratio=1.5, parks=p) == []
+
+
+def test_a_greenway_alongside_is_a_detour(tmp_path):
+    lanes = greenway_lanes(tmp_path, "Test Greenway", 100, 900)
+    [a] = scenery.anchors(*TRIP, detour_ratio=1.3, lanes=lanes)
+    assert a["kind"] == "greenway" and a["name"] == "Test Greenway" and a["green_m"] >= 700
+
+
+def test_scenery_lover_gets_a_green_detour_within_the_allowance(fakes, monkeypatch):
+    anchor = {"kind": "park", "name": "Big Park", "green_m": 600,
+              "waypoints": [{"name": "in", "lat": START[0], "lng": START[1]}, {"name": "out", "lat": START[0], "lng": START[1]}]}
+    monkeypatch.setattr(tools.scenery, "anchors", lambda *a, **k: [anchor])
+    monkeypatch.setattr(tools, "SAME_ROUTE_SHARE", 1.01)  # the fakes share one line: keep both anyway
+    direct, detour = fake_route([(1000, 0)]), fake_route([(1200, 0)], street="Park Drive")
+    monkeypatch.setattr(stadia, "compute_bike_routes", lambda stops, **kw: [detour] if len(stops) > 2 else [direct])
+
+    def plan(scenery_score, speed):
+        p = rp.from_survey(rp.SurveyAnswers(scenery=scenery_score, speed=speed, use_bike_share=False))
+        token = tools.PROFILE.set(p)
+        try:
+            return json.loads(tools.plan_bike_route("A", "B"))["routes"]
+        finally:
+            tools.PROFILE.reset(token)
+
+    relaxed = plan(scenery_score=5, speed=1)  # wants green, has time (1.5x allowance)
+    [green] = [r for r in relaxed if r.get("green_detour")]
+    assert green["green_detour"] == {"through": "Big Park", "kind": "park"}
+    assert green["extra_miles_vs_shortest"] == pytest.approx(200 / 1609.34, abs=0.02)
+    assert not any(r.get("green_detour") for r in plan(scenery_score=5, speed=5))  # 1.2x is over 1.05x
+    assert not any(r.get("green_detour") for r in plan(scenery_score=3, speed=1))  # didn't ask for scenery
+
+
+def test_routes_that_retrace_a_better_one_are_dropped(fakes, monkeypatch):
+    # Three routes: the first two follow the same line, the third runs 300 m to the east.
+    east = fake_route([(500, 0)], "East Street")
+    for step in east["steps"]:
+        step["points"] = [(lat, lng + 300 / M_PER_DEG_LNG) for lat, lng in step["points"]]
+    monkeypatch.setattr(stadia, "compute_bike_routes", lambda stops, **kw: [
+        fake_route([(500, 0)], "Main Street"), fake_route([(500, 0)], "Main Street Again"), east])
+    routes = json.loads(tools.plan_bike_route("A", "B"))["routes"]
+    assert len(routes) == 2 and "East Street" in routes[-1]["streets_in_order"]

@@ -42,6 +42,8 @@ def score_analysis(a: grade.RouteAnalysis, limit: float, lanes=None) -> dict:
         "no_lane_share": round(shares.get("none", 0.0), 3),
         "scenery_index": green.get("index"),
         "trees_per_100m": green.get("trees_per_100m"),
+        "park_share": green.get("park_share"),
+        "greenway_share": green.get("greenway_share"),
         "bridges": len(crossed),
         "no_elevation_data": bool(grade.data_gaps(a)),
     }

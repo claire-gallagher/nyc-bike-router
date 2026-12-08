@@ -67,6 +67,8 @@ What to tell the rider, in about 200 words (the map shows the route and turn-by-
   ones in one line (how many, and the steepest).
 - Every bridge it crosses. If a bridge's deck_heights is not "lidar", say its grade is estimated.
 - On Citi Bike: the dock to end at, its open slots, the walk, and a backup dock.
+- If the route has a green_detour, say which park or greenway it goes through and how much farther it
+  is (extra_miles_vs_shortest): the rider said they want scenery and aren't in a hurry.
 - Gaps in the data (no grade data, no lane data) as gaps, not guesses.
 Use the numbers exactly as the tools give them. A stretch marked possible_artifact is a likely data
 error (a bridge or overpass the elevation model got wrong), not a climb: never report it as one.
