@@ -120,3 +120,26 @@ def test_a_climb_counts_as_found_when_the_other_model_has_one_nearby():
     usgs = [climb(1130, 1220)]  # the same hill, placed 30 m later
     assert run_evals._missed(lidar, usgs) == [lidar[1]]
     assert run_evals._missed(usgs, lidar) == []
+
+
+def test_a_chat_whose_history_was_lost_gets_the_trip_back(monkeypatch, tmp_path):
+    """After a restart the page still has its session id, but the server has no history for it."""
+    import asyncio
+
+    monkeypatch.setenv("GOOGLE_CLOUD_PROJECT", "test-project")
+    import app
+    monkeypatch.setattr(app, "SESSIONS_DB", str(tmp_path / "sessions.db"))
+    seen = []
+
+    async def fake_loop(agent, message, session, hooks, profile, emit=None):
+        seen.append(message)
+        return "ok", []
+    monkeypatch.setattr(app.critic, "plan_with_review", fake_loop)
+
+    lost = app.ChatRequest(message="the other routes aren't showing", session_id="old-session",
+                           trip="Columbus Circle to Chelsea Piers")
+    asyncio.run(app.run_chat(lost, app.RecordToolCalls()))
+    first = app.ChatRequest(message="Plan a bike route from A to B.", trip="A to B")  # a new chat: no note
+    asyncio.run(app.run_chat(first, app.RecordToolCalls()))
+    assert "restarted" in seen[0] and "Columbus Circle to Chelsea Piers" in seen[0] and seen[0].endswith("showing")
+    assert seen[1] == "Plan a bike route from A to B."

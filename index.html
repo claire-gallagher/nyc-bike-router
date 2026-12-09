@@ -979,7 +979,7 @@
             async function showRoute(routeId) {
                 const res = await fetch("/routes/" + routeId);
                 if (!res.ok) {
-                    mapEmpty.textContent = "That route has expired; ask again to re-plan it.";
+                    mapEmpty.textContent = "That route has expired (the server restarted). Ask again in the chat to re-plan it.";
                     mapEmpty.style.display = "block";
                     return null;
                 }
@@ -1375,7 +1375,7 @@
                     const res = await fetch("/chat/stream", {
                         method: "POST",
                         headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({ message: text, session_id: sessionId, profile: currentProfile }),
+                        body: JSON.stringify({ message: text, session_id: sessionId, profile: currentProfile, trip: currentTrip }),
                     });
                     for await (const event of streamEvents(res)) {
                         if (event.type === "tool_start") panel.start(event);
@@ -1422,6 +1422,8 @@
                 sessionId = null;
                 routeVersion = 0;
                 currentProfile = null;
+                currentTrip = null;
+                resetSurvey();
                 messages.replaceChildren();
                 if (routeLayer) routeLayer.remove();
                 document.getElementById("panel").hidden = true;
@@ -1433,6 +1435,7 @@
             // One card per question. Answers go to POST /profile (scores to numbers in code, notes to the
             // model as structured output); the profile then rides along with every chat message.
             let currentProfile = null;
+            let currentTrip = null; // "A to B", sent with every message so the server can recover after a restart
             const STEPS = 6;
             const cards = [...document.querySelectorAll("#survey .card[data-step]")];
             const nav = document.getElementById("survey-nav");
@@ -1491,6 +1494,18 @@
                 input.addEventListener("input", () => (document.getElementById("v-" + k).textContent = input.value));
             });
 
+            // "New" starts from a blank survey: no trip, sliders back at 3, Citi Bike, no notes.
+            function resetSurvey() {
+                ["q-origin", "q-destination", "q-notes"].forEach((id) => (document.getElementById(id).value = ""));
+                ["elevation", "speed", "scenery"].forEach((k) => {
+                    document.getElementById("q-" + k).value = 3;
+                    document.getElementById("v-" + k).textContent = "3";
+                });
+                document.querySelectorAll(".choice").forEach((c) => c.classList.toggle("selected", c.dataset.bike === "citibike"));
+                answers.use_bike_share = true;
+                surveyError.hidden = true;
+            }
+
             async function submitSurvey() {
                 nextBtn.disabled = true;
                 nextBtn.textContent = "Reading your answers…";
@@ -1519,6 +1534,7 @@
                     return;
                 }
                 currentProfile = result.profile;
+                currentTrip = val("q-origin") + " to " + body.destination;
                 renderProfile(result, body);
                 document.getElementById("survey").hidden = true;
                 document.getElementById("panel").hidden = false;

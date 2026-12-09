@@ -56,6 +56,14 @@ class RecordToolCalls(RunHooks):
             await self.events.put({"type": "tool_end", "id": context.tool_call_id, **call})
 
 
+def lost_history_note(trip: str) -> str:
+    """For a rider whose session is gone (a new deploy or an idle restart wipes memory): the planner
+    gets the trip, so it re-plans instead of asking where they're going."""
+    return (f"(Note from the app: this chat's earlier messages and routes were lost when the server "
+            f"restarted. The rider's trip is {trip}. If they refer to earlier routes, re-plan this trip "
+            f"with plan_bike_route and say the earlier routes had expired.)\n\nRider: ")
+
+
 def log_tokens(endpoint: str, tally_token) -> None:
     """One log line per request with its model token use by agent (Cloud Run keeps stdout as logs)."""
     print(json.dumps({"tokens": endpoint, **(planner.TOKENS.get() or {})}), flush=True)
@@ -77,6 +85,7 @@ class ChatRequest(BaseModel):
     message: str
     session_id: str | None = None
     profile: rider_profile.RiderProfile | None = None  # from POST /profile; the page sends it every time
+    trip: str | None = None  # "Columbus Circle to Chelsea Piers": lets the planner pick up after a restart
 
 
 class ChatResponse(BaseModel):
@@ -107,7 +116,10 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
         # Planner and critic take turns. The session loads and saves the planner's history (the
         # critic's feedback included). The profile is the run context, so the planner's
         # instructions describe this rider.
-        response, reviews = await critic.plan_with_review(agent, request.message, session, hooks,
+        message = request.message
+        if request.session_id and request.trip and not await session.get_items(limit=1):
+            message = lost_history_note(request.trip) + message
+        response, reviews = await critic.plan_with_review(agent, message, session, hooks,
                                                           request.profile, emit)
     except MaxTurnsExceeded:
         response = ("I checked a lot of routes without settling on an answer. Try narrowing it down: "
