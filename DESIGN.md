@@ -36,7 +36,7 @@ Offline Eval Suite:
 For every combination of survey preferences, ensure that the max grade, share of protected bike lane segments, etc. are correct (i.e. if user selects no elevation/flat), does the tool provide a satisfactory route?
 For example, test the percent overlap in route segments for a given selection of test routes (start and end location specified) with different user preference profiles about elevation.
 
-**Is it different than existing routing tools?** Ideally this tool provides better routes for the user than Apple Maps or Google Maps. How do some of the routes selected compare to the ones I take all the time? What is the percent segment overlap?
+**Is it different than existing routing tools?** Ideally this tool provides more uniwque routes for the user than Apple Maps or Google Maps based on their preferences. How do some of the routes selected compare to the ones I take all the time? What is the percent segment overlap?
 
 **Is it able to encorperate ad-hoc additional requests?** For equivalent survey responses/start and end destinations but different entries in the text box (e.g. please add a public restroom stop or I want to stop to get lunch towards the end) how does performance hold?
 
@@ -60,4 +60,6 @@ If this tool was scaled up to many users, I would be curious about:
 - Cost: how much does this tool cost to host and run in GCP for each route generated? Would you need to collect subscription fees to maintain it?
 
 ### 6: Risks
-TODO
+Unlike the fine elevation filtering that was the motivation behind my rollerblading agent, there is a lot more existing competition for bike routing tools. I initially wanted to build up this tool for other cities. An agent can successfully retreive the correct city bike lane information and recreate this analysis in other areas, but not all datasets have a 1:1 analog. I also am less familiar currently with cycling in other cities than I am in NYC, so I am less able to intuitively judge the results. Because of these accuracy concerns, I decided to focus on NYC specifically.
+
+Still though, there is a risk that this is tool falls inbetween uses-- it does not have the rich context that Google Maps does about their users, but instead relies on open source tools to geocode and provide stop recommendations along the route. The strength of this tool is in that it it combines multiple things in one place: strava suggests routes based on only cycling activity, which is skewed towards avid riders, not a cautious beginner. tools like komoot have a more built out UI with subscription features like the ability to inspect the route with street view, but have a limited route preference survey without the ability to add extra requests in plain language, and find custom errand waypoints for you. It also is unable to assess in live time where there are available citi bike docks at your location.
