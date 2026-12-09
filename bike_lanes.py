@@ -4,8 +4,8 @@ Data: data/bike_routes_nyc.geojson, built by scripts/prep_bike_lanes.py for all 
 DOT segment has a facility type for each direction of travel, so a one-way protected lane only counts
 when the route goes the lane's way.
 
-Carried over from Project 1 (rollerblade-router). Points with no DOT match fall back to OpenStreetMap
-cycleway tags (osm_lanes.py; built and measured in evals part E, not yet used for routes), and every route reports which source its lane data came from.
+Carried over from Project 1 (rollerblade-router). Routes use DOT's map only. OpenStreetMap's cycleway
+tags (osm_lanes.py) are read the same way and measured against DOT in evals part E, but don't fill gaps yet.
 """
 
 import json
