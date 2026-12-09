@@ -361,6 +361,19 @@ def get_grade_details(route_id: str) -> str:
     })
 
 
+def _route_without_stop(origin: str, destination: str) -> list[tuple[float, float]] | None:
+    """The points of the route this rider would take from origin to destination with no stop, or None
+    if it can't be planned (the stop search then measures from the straight line instead)."""
+    profile = PROFILE.get()
+    costing = profile.costing() if profile else {"use_hills": 0.3}
+    try:
+        ends = [places.resolve(origin), places.resolve(destination)]
+        routes = stadia.compute_bike_routes(ends, **costing, alternates=0)
+    except MapsError:
+        return None
+    return [pt for step in routes[0]["steps"] for pt in step["points"]] if routes else None
+
+
 def find_place(query: str, on_the_way_from: str = "", on_the_way_to: str = "") -> str:
     """Look up a place in New York City and get candidates to use as an origin, destination, or waypoint.
 
@@ -369,9 +382,9 @@ def find_place(query: str, on_the_way_from: str = "", on_the_way_to: str = "") -
     street address with house number and borough, or an intersection ("Broadway & W 110 St, Manhattan").
 
     For a stop on the way (coffee, lunch, a restroom), pass just the kind of place as query ("coffee")
-    and the trip's origin and destination as on_the_way_from and on_the_way_to: you get real venues
-    near the trip, fewest meters out of the way (detour_m) first. Use the first unless the rider
-    asked for a particular one; don't add cross streets to the query.
+    and the trip's origin and destination as on_the_way_from and on_the_way_to: the route is planned
+    once without the stop and you get real venues closest to it first (off_route_m, meters from the
+    route). Use the first unless the rider asked for a particular one; don't add cross streets.
 
     Args:
         query: The place to look up, or the kind of stop ("coffee").
@@ -381,8 +394,9 @@ def find_place(query: str, on_the_way_from: str = "", on_the_way_to: str = "") -
     # Only a kind of place is searched along the trip: an address or intersection is looked up as usual.
     on_the_way = bool(on_the_way_from and on_the_way_to) and "&" not in query and not re.search(r"\d", query)
     try:
-        found = (places.find_stops_on_the_way(query, on_the_way_from, on_the_way_to) if on_the_way
-                 else places.find_places(query))
+        found = (places.find_stops_on_the_way(query, on_the_way_from, on_the_way_to,
+                                              _route_without_stop(on_the_way_from, on_the_way_to))
+                 if on_the_way else places.find_places(query))
     except MapsError as e:
         return _error(str(e))
     if not found:
@@ -393,7 +407,7 @@ def find_place(query: str, on_the_way_from: str = "", on_the_way_to: str = "") -
     return json.dumps({"candidates": [
         {"name": c["name"], "type": c["type"], "source": c["source"],
          "use_as": places.remember_name(c["lat"], c["lng"], c["name"], stop=on_the_way),
-         **({"detour_m": c["detour_m"]} if "detour_m" in c else {}),
+         **({"off_route_m": c["off_route_m"]} if "off_route_m" in c else {}),
          **({"note": c["note"]} if c.get("note") else {})}
         for c in found
     ]})

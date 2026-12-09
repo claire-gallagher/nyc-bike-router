@@ -86,31 +86,38 @@ def remember_name(lat: float, lng: float, name: str, stop: bool = False) -> str:
     return key
 
 
-STOP_SEARCH_SIZE = 25  # venues fetched around the trip before ranking by detour
-STOP_REACH_M = 600  # how far beyond the straight line between the ends a stop is looked for
+STOP_SEARCH_SIZE = 25  # venues fetched around the route before ranking by distance from it
+STOP_REACH_M = 600  # how far from the route a stop is looked for
 
 
-def find_stops_on_the_way(query: str, origin: str, destination: str, limit: int = 5) -> list[dict]:
-    """Venues matching query (e.g. "coffee") near the trip from origin to destination, ranked by how far
-    out of the way each is: detour_m = straight-line (origin -> venue -> destination) - (origin -> destination).
+def find_stops_on_the_way(query: str, origin: str, destination: str, route_points=None, limit: int = 5) -> list[dict]:
+    """Venues matching query (e.g. "coffee") along a ride, closest to it first.
+
+    route_points: the (lat, lng) points of the route the rider would take without the stop. Each
+    venue gets off_route_m, its distance from that line. Without a route, the straight line from
+    origin to destination stands in for it.
     """
+    from shapely.geometry import LineString, Point
+
+    from bike_lanes import to_xy
     from grade import haversine_m
 
     o, d = resolve(origin), resolve(destination)
-    a, b = (o["lat"], o["lng"]), (d["lat"], d["lng"])
-    direct = haversine_m(a, b)
-    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
-    found = stadia.search_places(clean_query(query), limit=STOP_SEARCH_SIZE,
-                                 near=(*mid, (direct / 2 + STOP_REACH_M) / 1000))
+    line_pts = list(route_points) if route_points and len(route_points) > 1 else [(o["lat"], o["lng"]), (d["lat"], d["lng"])]
+    line = LineString([to_xy(*p) for p in line_pts])
+    lats, lngs = [p[0] for p in line_pts], [p[1] for p in line_pts]
+    mid = ((min(lats) + max(lats)) / 2, (min(lngs) + max(lngs)) / 2)
+    reach = max(haversine_m(mid, p) for p in line_pts) + STOP_REACH_M
+    found = stadia.search_places(clean_query(query), limit=STOP_SEARCH_SIZE, near=(*mid, reach / 1000))
     out = []
     for p in found:
         if p["layer"] != "venue" or not in_service_area(p["lat"], p["lng"]):
             continue
-        at = (p["lat"], p["lng"])
-        out.append({"name": p["label"] or p["name"], "lat": p["lat"], "lng": p["lng"], "type": "venue",
-                    "source": "OpenStreetMap (Pelias)",
-                    "detour_m": round(haversine_m(a, at) + haversine_m(at, b) - direct)})
-    return sorted(out, key=lambda c: c["detour_m"])[:limit]
+        off = line.distance(Point(*to_xy(p["lat"], p["lng"])))
+        if off <= STOP_REACH_M:
+            out.append({"name": p["label"] or p["name"], "lat": p["lat"], "lng": p["lng"], "type": "venue",
+                        "source": "OpenStreetMap (Pelias)", "off_route_m": round(off)})
+    return sorted(out, key=lambda c: c["off_route_m"])[:limit]
 
 
 @functools.lru_cache(maxsize=1024)
