@@ -74,3 +74,12 @@ def test_app_serves_the_eval_report(monkeypatch, tmp_path):
     monkeypatch.setattr(app, "EVAL_REPORT", page)
     res = client.get("/evals")
     assert res.status_code == 200 and "eval results" in res.text
+
+
+def test_overlap_is_the_share_of_a_route_on_another():
+    north = [(40.80 + i * 0.0001, -73.96) for i in range(100)]  # about 1.1 km due north
+    beside = [(lat, lng + 0.0001) for lat, lng in north]  # 8 m east: the same street
+    half = north[:50] + [(lat, -73.95) for lat, _ in north[50:]]  # second half 840 m east
+    assert score.overlap(north, beside) == 1.0
+    assert score.overlap(half, north) == pytest.approx(0.5, abs=0.02)
+    assert score.overlap(north, [(40.70, -73.90), (40.71, -73.90)]) == 0.0

@@ -1,20 +1,20 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-09 21:43 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
+15 trips across the five boroughs, run 2026-12-09 21:50 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
 
 ### Averages over trips
-| Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | Miles |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| new rider | this app | 15 | 33% | 21 | 7.46 | 37.1 | 56% | 20% | 0.52 | 36% | 0 | 3.08 |
-| new rider | plain routing | 15 | 33% | 24 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 2.95 |
-| new rider | Google | 15 | 27% | 25 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | 3.07 |
-| default | this app | 15 | 67% | 11 | 7.41 | 36.8 | 50% | 32% | 0.50 | 36% | 0 | 3.00 |
-| default | plain routing | 15 | 67% | 10 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 2.95 |
-| default | Google | 15 | 47% | 11 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | 3.07 |
-| scenic explorer | this app | 15 | 53% | 11 | 7.53 | 39.5 | 54% | 21% | 0.61 | 47% | 5 | 3.33 |
-| scenic explorer | plain routing | 15 | 67% | 10 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 2.95 |
-| scenic explorer | Google | 15 | 47% | 11 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | 3.07 |
+| Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | On Google's route | Miles |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| new rider | this app | 15 | 33% | 21 | 7.46 | 37.1 | 56% | 20% | 0.52 | 36% | 0 | 68% | 3.08 |
+| new rider | plain routing | 15 | 33% | 24 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
+| new rider | Google | 15 | 27% | 25 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
+| default | this app | 15 | 67% | 11 | 7.41 | 36.8 | 50% | 32% | 0.50 | 36% | 0 | 55% | 3.00 |
+| default | plain routing | 15 | 67% | 10 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
+| default | Google | 15 | 47% | 11 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
+| scenic explorer | this app | 15 | 53% | 11 | 7.53 | 39.5 | 54% | 21% | 0.61 | 47% | 5 | 60% | 3.33 |
+| scenic explorer | plain routing | 15 | 67% | 10 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
+| scenic explorer | Google | 15 | 47% | 11 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
 
 ### Per trip
 | Trip | Rider | Route from | Meets limit | Steepest % | Protected | Scenery | Miles | Detour through | Error |
@@ -166,32 +166,70 @@ One slider at a time from 1 to 5, the other two at 3, own bike. A promise holds 
 | speed | 6 of 15 | miles | 14 held, 1 broken |
 | scenery | 6 of 15 | scenery_index | 15 held, 0 broken |
 
+### Strong preferences vs Google
+The same sweeps, each route compared with Google's bicycle route for the trip. On Google's route is the share of this app's route within 20 m of Google's. A route counts as different when under 80% of it is on Google's; the last column compares the two on those trips only, on the measures that slider is about.
+
+### Overlap and differences
+| Slider | Value | On Google's route (mean) | Trips mostly different | On those trips: this app vs Google |
+|---|---|---|---|---|
+| elevation | 1 | 58% | 8 of 15 | climb_m 43.3 vs 52.7; steepest_climb_pct 7.95 vs 7.15; protected_share 44% vs 38% |
+| elevation | 3 | 55% | 9 of 15 | climb_m 42.1 vs 50.9; steepest_climb_pct 8.26 vs 7.53; protected_share 39% vs 33% |
+| elevation | 5 | 51% | 10 of 15 | climb_m 46.8 vs 49.5; steepest_climb_pct 8.58 vs 7.61; protected_share 36% vs 31% |
+| speed | 1 | 65% | 8 of 15 | miles 3.57 vs 3.50; minutes 24.4 vs 24.2; protected_share 50% vs 32% |
+| speed | 3 | 55% | 9 of 15 | miles 3.28 vs 3.35; minutes 22.4 vs 23.4; protected_share 39% vs 33% |
+| speed | 5 | 59% | 10 of 15 | miles 3.48 vs 3.63; minutes 23.7 vs 24.7; protected_share 42% vs 37% |
+| scenery | 1 | 55% | 9 of 15 | scenery_index 0.50 vs 0.54; park_share 29% vs 29%; protected_share 39% vs 33% |
+| scenery | 3 | 55% | 9 of 15 | scenery_index 0.50 vs 0.54; park_share 29% vs 29%; protected_share 39% vs 33% |
+| scenery | 5 | 58% | 10 of 15 | scenery_index 0.62 vs 0.57; park_share 41% vs 34%; protected_share 40% vs 37% |
+
+### Most different trips at each extreme
+| Slider | Value | Trip | On Google's route | This app's route | This app vs Google |
+|---|---|---|---|---|---|
+| elevation | 1 | t09 | 1% | Saint Edwards Street/Myrtle Avenue/Ashland Place/DeKalb Aven | climb_m 13.0 vs 16.6; steepest_climb_pct 3.40 vs 2.50; protected_share 32% vs 0% |
+| elevation | 1 | t13 | 5% | Park Avenue/Park Avenue South | climb_m 10.5 vs 14.5; steepest_climb_pct 4.30 vs 3.50; protected_share 6% vs 60% |
+| elevation | 1 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | climb_m 59.1 vs 78.4; steepest_climb_pct 10.7 vs 10.1; protected_share 62% vs 27% |
+| elevation | 5 | t09 | 1% | Saint Edwards Street/Myrtle Avenue/Ashland Place/DeKalb Aven | climb_m 13.0 vs 16.6; steepest_climb_pct 3.40 vs 2.50; protected_share 32% vs 0% |
+| elevation | 5 | t13 | 5% | Park Avenue/Park Avenue South | climb_m 10.5 vs 14.5; steepest_climb_pct 4.30 vs 3.50; protected_share 6% vs 60% |
+| elevation | 5 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | climb_m 59.1 vs 78.4; steepest_climb_pct 10.7 vs 10.1; protected_share 62% vs 27% |
+| speed | 1 | t09 | 1% | Saint Edwards Street/Myrtle Avenue/Ashland Place/DeKalb Aven | miles 1.23 vs 0.90; minutes 9 vs 14; protected_share 32% vs 0% |
+| speed | 1 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | miles 3.93 vs 4.11; minutes 27 vs 29; protected_share 62% vs 27% |
+| speed | 1 | t03 | 30% | Columbus Circle/Broadway/West 55th Street/9th Avenue/West 29 | miles 3.10 vs 3.10; minutes 21 vs 19; protected_share 90% vs 56% |
+| speed | 5 | t09 | 1% | Saint Edwards Street/Myrtle Avenue/Ashland Place/DeKalb Aven | miles 1.23 vs 0.90; minutes 9 vs 14; protected_share 32% vs 0% |
+| speed | 5 | t13 | 5% | Park Avenue/Park Avenue South | miles 1.85 vs 2.10; minutes 12 vs 17; protected_share 6% vs 60% |
+| speed | 5 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | miles 3.93 vs 4.11; minutes 27 vs 29; protected_share 62% vs 27% |
+| scenery | 1 | t09 | 1% | Saint Edwards Street/Myrtle Avenue/Ashland Place/DeKalb Aven | scenery_index 0.27 vs 0.60; park_share 12% vs 31%; protected_share 32% vs 0% |
+| scenery | 1 | t13 | 5% | Park Avenue/Park Avenue South | scenery_index 0.34 vs 0.36; park_share 18% vs 9%; protected_share 6% vs 60% |
+| scenery | 1 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | scenery_index 0.28 vs 0.37; park_share 13% vs 14%; protected_share 62% vs 27% |
+| scenery | 5 | t13 | 5% | Park Avenue/Park Avenue South | scenery_index 0.34 vs 0.36; park_share 18% vs 9%; protected_share 6% vs 60% |
+| scenery | 5 | t15 | 6% | West 242nd Street/Broadway/Manhattan College Parkway/Delafie | scenery_index 0.45 vs 0.42; park_share 35% vs 28%; protected_share 1% vs 42% |
+| scenery | 5 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | scenery_index 0.28 vs 0.37; park_share 13% vs 14%; protected_share 62% vs 27% |
+
 ### elevation slider: averages at each value
-| Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | meets_limit |
-|---|---|---|---|---|---|---|---|---|
-| 1 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 27% | 33% |
-| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 27% | 53% |
-| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 67% |
-| 4 | 7.40 | 37.0 | 2.98 | 20.5 | 50% | 0.50 | 27% | 80% |
-| 5 | 7.75 | 41.1 | 3.01 | 20.7 | 50% | 0.46 | 26% | 100% |
+| Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | overlap_google | meets_limit |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 27% | 58% | 33% |
+| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 27% | 58% | 53% |
+| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% | 67% |
+| 4 | 7.40 | 37.0 | 2.98 | 20.5 | 50% | 0.50 | 27% | 56% | 80% |
+| 5 | 7.75 | 41.1 | 3.01 | 20.7 | 50% | 0.46 | 26% | 51% | 100% |
 
 ### speed slider: averages at each value
-| Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share |
-|---|---|---|---|---|---|---|---|
-| 1 | 7.41 | 36.7 | 3.08 | 21.1 | 56% | 0.50 | 28% |
-| 2 | 7.46 | 37.1 | 3.08 | 21.1 | 56% | 0.52 | 28% |
-| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% |
-| 4 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% |
-| 5 | 7.41 | 35.6 | 2.94 | 20.1 | 49% | 0.52 | 29% |
+| Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | overlap_google |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 7.41 | 36.7 | 3.08 | 21.1 | 56% | 0.50 | 28% | 65% |
+| 2 | 7.46 | 37.1 | 3.08 | 21.1 | 56% | 0.52 | 28% | 65% |
+| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
+| 4 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
+| 5 | 7.41 | 35.6 | 2.94 | 20.1 | 49% | 0.52 | 29% | 59% |
 
 ### scenery slider: averages at each value
-| Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share |
-|---|---|---|---|---|---|---|---|
-| 1 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% |
-| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% |
-| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% |
-| 4 | 7.43 | 37.9 | 3.06 | 20.9 | 50% | 0.52 | 30% |
-| 5 | 7.63 | 37.0 | 3.02 | 20.6 | 48% | 0.55 | 32% |
+| Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | overlap_google |
+|---|---|---|---|---|---|---|---|---|
+| 1 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
+| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
+| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
+| 4 | 7.43 | 37.9 | 3.06 | 20.9 | 50% | 0.52 | 30% | 52% |
+| 5 | 7.63 | 37.0 | 3.02 | 20.6 | 48% | 0.55 | 32% | 58% |
 
 ## Part C: planner and critic agents
 5 trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini. Accepted 5 of 5; sent back at least once on 3; mean 1.80 rounds and 49 s (max 83 s); final route meets the limit on 2, with unavoidable climbs disclosed on 3.

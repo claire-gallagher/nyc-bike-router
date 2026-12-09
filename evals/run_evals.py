@@ -36,9 +36,10 @@ load_dotenv(ROOT / ".env")
 
 import bike_lanes  # noqa: E402
 import rider_profile  # noqa: E402
+import grade  # noqa: E402
 import tools  # noqa: E402
 from baselines import BaselineUnavailable, google, plain  # noqa: E402
-from score import score_analysis, score_steps  # noqa: E402
+from score import overlap, score_analysis  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TRIPS = HERE / "trips.jsonl"
@@ -59,6 +60,11 @@ PROMISES = {
 }
 AGENT_TRIPS = ["t01", "t02", "t03", "t04", "t10"]
 WORKERS = 4
+
+
+def score_overlap_m():
+    from score import OVERLAP_M
+    return OVERLAP_M
 
 
 def _mean(values):
@@ -92,6 +98,7 @@ def ours(trip: dict, answers: dict, lanes) -> dict:
     best = out["routes"][0]
     record = tools.ROUTES[best["route_id"]]
     return {**score_analysis(record["analysis"], profile.max_uphill_pct, lanes),
+            "_points": record["analysis"].points,  # for overlap; not saved
             "minutes": best["minutes"], "route": "/".join(best["streets_in_order"][:12]),
             "green_detour": (best.get("green_detour") or {}).get("through")}
 
@@ -102,7 +109,8 @@ def baseline(kind: str, trip: dict, limit: float, lanes) -> dict:
             google(trip["id"], trip["origin"], trip["destination"])
     except BaselineUnavailable as e:
         return {"error": str(e)}
-    return {**score_steps(r["steps"], limit, lanes), "minutes": round(r["duration_s"] / 60)}
+    a = grade.analyze_route(r["steps"])
+    return {**score_analysis(a, limit, lanes), "_points": a.points, "minutes": round(r["duration_s"] / 60)}
 
 
 # --- A: baselines ---
@@ -120,6 +128,12 @@ def part_a(trips: list[dict], lanes) -> dict:
                 else:
                     m = baseline("plain" if system == "plain routing" else "google", trip, limit, lanes)
                 out.append({"trip": trip["id"], "rider": rider, "limit": limit, "system": system, **m})
+        for r in out:  # how much of each route runs on Google's route for the same rider
+            g = next((x for x in out if x["rider"] == r["rider"] and x["system"] == "Google"), None)
+            if g and "_points" in g and "_points" in r and r["system"] != "Google":
+                r["overlap_google"] = overlap(r["_points"], g["_points"])
+        for r in out:
+            r.pop("_points", None)
         return out
 
     with ThreadPoolExecutor(WORKERS) as pool:
@@ -144,6 +158,7 @@ def part_a(trips: list[dict], lanes) -> dict:
                 "park_or_greenway": _mean(max(r["park_share"] or 0, r["greenway_share"] or 0) for r in ok
                                           if r["park_share"] is not None),
                 "green_detours": sum(bool(r.get("green_detour")) for r in ok),
+                "overlap_google": _mean(r.get("overlap_google") for r in ok),
                 "miles": statistics.mean(r["miles"] for r in ok),
             })
     return {"rows": rows, "summary": summary}
@@ -160,7 +175,16 @@ def part_b(trips: list[dict], lanes) -> dict:
     jobs = [(t, k, a) for t in trips for k, a in configs.items()]
     with ThreadPoolExecutor(WORKERS) as pool:
         results = list(pool.map(lambda j: ours(j[0], j[2], lanes), jobs))
+        googles = dict(zip([t["id"] for t in trips],
+                           pool.map(lambda t: baseline("google", t, 7.0, lanes), trips)))
     by = {(t["id"], k): r for (t, k, _), r in zip(jobs, results)}
+    for (t, _, _), r in zip(jobs, results):
+        g = googles[t["id"]]
+        if "_points" in r and "_points" in g:
+            r["overlap_google"] = overlap(r["_points"], g["_points"])
+            r["google"] = {m: g.get(m) for m in VS_GOOGLE_METRICS}
+    for r in [*results, *googles.values()]:
+        r.pop("_points", None)
 
     rows, summary = [], []
     for slider in SLIDERS:
@@ -193,9 +217,40 @@ def part_b(trips: list[dict], lanes) -> dict:
                 means[v][metric] = statistics.mean(vals) if vals else None
             if slider == "elevation":
                 means[v]["meets_limit"] = sum(r["meets_limit"] for r in ok) / len(ok) if ok else None
+            means[v]["overlap_google"] = _mean(r.get("overlap_google") for r in ok)
         summary.append({"slider": slider, "route_changed": changed, "route_same": kept,
-                        "promises": checks, "means": means})
+                        "promises": checks, "means": means, "vs_google": vs_google(rows, slider)})
     return {"rows": rows, "summary": summary}
+
+
+# What each slider is about, for the comparison with Google: the measures it should move.
+SLIDER_METRICS = {
+    "elevation": ["climb_m", "steepest_climb_pct", "protected_share"],
+    "speed": ["miles", "minutes", "protected_share"],
+    "scenery": ["scenery_index", "park_share", "protected_share"],
+}
+VS_GOOGLE_METRICS = ["climb_m", "steepest_climb_pct", "protected_share", "miles", "minutes", "scenery_index",
+                     "park_share"]
+DIFFERENT_BELOW = 0.8  # a route is "different from Google's" when less than this share of it runs on Google's
+
+
+def vs_google(rows: list[dict], slider: str) -> list[dict]:
+    """For a slider at each end (1 and 5): how much the routes overlap Google's, on how many trips they
+    are mostly different, and on those trips this app's routes against Google's on the slider's measures."""
+    out = []
+    for v in (1, 3, 5):
+        ok = [r for r in rows if r["slider"] == slider and r["value"] == v and r.get("overlap_google") is not None]
+        diff = [r for r in ok if r["overlap_google"] < DIFFERENT_BELOW]
+        out.append({
+            "value": v, "trips": len(ok), "overlap_google": _mean(r["overlap_google"] for r in ok),
+            "different": len(diff),
+            "on_different": {m: {"this app": _mean(r.get(m) for r in diff),
+                                 "Google": _mean(r["google"].get(m) for r in diff)} for m in SLIDER_METRICS[slider]},
+            "examples": [{"trip": r["trip"], "overlap_google": r["overlap_google"], "route": r.get("route", ""),
+                          **{m: [r.get(m), r["google"].get(m)] for m in SLIDER_METRICS[slider]}}
+                         for r in sorted(diff, key=lambda r: r["overlap_google"])[:3]],
+        })
+    return out
 
 
 # --- C: agents ---
@@ -301,11 +356,12 @@ def report(results: dict) -> tuple[str, str]:
                  _fmt(s.get("long_climbs_over_limit")), _fmt(s.get("steepest_climb_pct")), _fmt(s.get("climb_m")),
                  _fmt(s.get("protected_share"), True), _fmt(s.get("no_lane_share"), True),
                  _fmt(s.get("scenery_index")), _fmt(s.get("park_or_greenway"), True),
-                 _fmt(s.get("green_detours")), _fmt(s.get("miles"))]
+                 _fmt(s.get("green_detours")), _fmt(s.get("overlap_google"), True), _fmt(s.get("miles"))]
                 for s in results["A"]["summary"]]
         add("Averages over trips", table=(["Rider", "Route from", "Trips", "Meets climb limit", "Long climbs (total)",
                                             "Steepest climb %", "Climbing m", "Protected lane", "No lane",
-                                            "Scenery 0-1", "Beside park or on greenway", "Green detours", "Miles"],
+                                            "Scenery 0-1", "Beside park or on greenway", "Green detours", "On Google's route",
+                                            "Miles"],
                                            rows))
         rows = [[r["trip"], r["rider"], r["system"], _fmt(r.get("meets_limit")), _fmt(r.get("steepest_climb_pct")),
                  _fmt(r.get("protected_share"), True), _fmt(r.get("scenery_index")), _fmt(r.get("miles")),
@@ -324,10 +380,41 @@ def report(results: dict) -> tuple[str, str]:
                 rows.append([s["slider"], f"{s['route_changed']} of {s['route_changed'] + s['route_same']}",
                              metric, f"{c['held']} held, {c['broken']} broken"])
         add("Summary", table=(["Slider", "Trips where the route changed", "Promise checked on", "Result"], rows))
+        if all("vs_google" in s for s in results["B"]["summary"]):
+            add("Strong preferences vs Google",
+                "The same sweeps, each route compared with Google's bicycle route for the trip. On Google's route "
+                f"is the share of this app's route within {score_overlap_m()} m of Google's. A route counts as different "
+                f"when under {round(DIFFERENT_BELOW * 100)}% of it is on Google's; the last column compares the two on "
+                "those trips only, on the measures that slider is about.")
+
+            def pair(m, a, b):
+                pct = m.endswith("share")
+                return f"{m} {_fmt(a, pct)} vs {_fmt(b, pct)}"
+
+            rows = []
+            for s in results["B"]["summary"]:
+                for g in s["vs_google"]:
+                    cmp = "; ".join(pair(m, c["this app"], c["Google"]) for m, c in g["on_different"].items()) \
+                        if g["different"] else "-"
+                    rows.append([s["slider"], g["value"], _fmt(g["overlap_google"], True),
+                                 f"{g['different']} of {g['trips']}", cmp])
+            add("Overlap and differences", table=(["Slider", "Value", "On Google's route (mean)",
+                                                    "Trips mostly different", "On those trips: this app vs Google"], rows))
+            rows = []
+            for s in results["B"]["summary"]:
+                for g in s["vs_google"]:
+                    if g["value"] == 3:
+                        continue
+                    for e in g["examples"]:
+                        rows.append([s["slider"], g["value"], e["trip"], _fmt(e["overlap_google"], True), e["route"][:60],
+                                     "; ".join(pair(m, *e[m]) for m in SLIDER_METRICS[s["slider"]])])
+            add("Most different trips at each extreme", table=(["Slider", "Value", "Trip", "On Google's route",
+                                                                 "This app's route", "This app vs Google"], rows))
         for s in results["B"]["summary"]:
-            metrics = ["steepest_climb_pct", "climb_m", "miles", "minutes", "protected_share", "scenery_index", "park_share"] + \
+            metrics = ["steepest_climb_pct", "climb_m", "miles", "minutes", "protected_share", "scenery_index", "park_share",
+                       "overlap_google"] + \
                 (["meets_limit"] if s["slider"] == "elevation" else [])
-            rows = [[v] + [_fmt(s["means"][str(v)][m], m in ("protected_share", "park_share", "meets_limit")) for m in metrics]
+            rows = [[v] + [_fmt(s["means"][str(v)].get(m), m in ("protected_share", "park_share", "meets_limit", "overlap_google")) for m in metrics]
                     for v in range(1, 6)]  # keys are strings after the JSON round trip
             add(f"{s['slider']} slider: averages at each value", table=(["Value"] + metrics, rows))
     if "C" in results:

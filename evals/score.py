@@ -14,6 +14,7 @@ CLIMB_STEP_PTS = 5  # total climbing is summed over 25 m steps, so 5 m elevation
 # Steepness is measured the same way for every route and rider: stretches found at a fixed 3%, so the
 # number doesn't move with the rider's limit. "Meets limit" still uses the rider's own limit.
 STEEPEST_AT_PCT = 3.0
+OVERLAP_M = 20  # a point of one route is "on" another when it is within this distance of it (a street width)
 
 
 def climb_m(a: grade.RouteAnalysis) -> float:
@@ -52,3 +53,17 @@ def score_analysis(a: grade.RouteAnalysis, limit: float, lanes=None) -> dict:
 def score_steps(steps: list[dict], limit: float, lanes=None) -> dict:
     """score_analysis for a route given as steps (each with points), e.g. from Google."""
     return score_analysis(grade.analyze_route(steps), limit, lanes)
+
+
+def overlap(points: list[tuple[float, float]], other: list[tuple[float, float]], within_m: float = OVERLAP_M) -> float:
+    """Share of a route's length that runs on another route: the share of its resampled points (every
+    5 m, so evenly spaced by length) within within_m of the other route's line. Not symmetric."""
+    from shapely import STRtree, points as to_points
+    from shapely.geometry import LineString
+
+    if len(points) < 2 or len(other) < 2:
+        return 0.0
+    line = LineString([bike_lanes.to_xy(*p) for p in other])
+    pts = to_points([bike_lanes.to_xy(*p) for p in points])
+    near = STRtree([line]).query(pts, predicate="dwithin", distance=within_m)[0]
+    return round(len(set(near.tolist())) / len(points), 3)
