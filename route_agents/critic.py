@@ -39,7 +39,7 @@ import bike_lanes
 import grade
 import rider_profile
 import tools
-from route_agents.planner import MODEL, REASONING, PlannerAnswer, vertex_project
+from route_agents.planner import MODEL, REASONING, PlannerAnswer, count_tokens, vertex_project
 
 MAX_ROUNDS = 3  # planner runs per rider message, the first included
 MAX_TURNS_PER_ROUND = 12  # model turns in the first planner run; keeps it from spiraling into re-plans
@@ -219,7 +219,9 @@ async def judge(request: str, profile, facts: dict, code_issues: list[Issue], re
         "Issues code found:\n" + (json.dumps([i.model_dump() for i in code_issues], indent=1) if code_issues else "none"),
         f"Planner's draft reply:\n{reply}",
     ])
-    return (await Runner.run(build_critic(), prompt, max_turns=1)).final_output
+    result = await Runner.run(build_critic(), prompt, max_turns=1)
+    count_tokens(result)
+    return result.final_output
 
 
 async def check(answer: PlannerAnswer, request: str, profile) -> CriticVerdict:
@@ -296,6 +298,7 @@ async def run_planner(planner: Agent, message: str, session, hooks, profile,
                       max_turns: int = MAX_TURNS_PER_ROUND) -> PlannerAnswer:
     """One planner round. Split out so tests can fake it."""
     result = await Runner.run(planner, message, session=session, hooks=hooks, max_turns=max_turns, context=profile)
+    count_tokens(result)
     return result.final_output
 
 

@@ -6,6 +6,7 @@ answer is a PlannerAnswer, which the critic (critic.py) checks before the rider 
 """
 
 import os
+from contextvars import ContextVar
 
 from agents import Agent, AgentOutputSchema, ModelSettings, function_tool
 from agents.extensions.models.litellm_model import LitellmModel
@@ -13,6 +14,26 @@ from openai.types.shared import Reasoning
 from pydantic import BaseModel, Field
 
 import tools
+
+
+# Token use for the task being run, by agent ("Planner", "Critic", "Profile reader"). Set it to {}
+# to start counting (the evals do, and app.py logs each request's total); None: not counted.
+TOKENS: ContextVar[dict | None] = ContextVar("tokens", default=None)
+
+
+def count_tokens(result) -> None:
+    """Add one Runner.run result's token use to TOKENS under its agent's name. Thinking tokens are
+    part of output_tokens (Google bills them as output) and are also counted on their own."""
+    tally = TOKENS.get()
+    if tally is None:
+        return
+    u = result.context_wrapper.usage
+    t = tally.setdefault(result.last_agent.name, {"calls": 0, "input": 0, "cached_input": 0, "output": 0, "thinking": 0})
+    t["calls"] += u.requests
+    t["input"] += u.input_tokens
+    t["output"] += u.output_tokens
+    t["cached_input"] += getattr(u.input_tokens_details, "cached_tokens", 0) or 0
+    t["thinking"] += getattr(u.output_tokens_details, "reasoning_tokens", 0) or 0
 
 
 class PlannerAnswer(BaseModel):

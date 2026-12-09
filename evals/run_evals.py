@@ -375,12 +375,15 @@ def part_e(trips: list[dict], lanes) -> dict:
 
 # --- C: agents ---
 
-async def _agent_trip(trip: dict, answers: dict) -> dict:
+async def _agent_trip(trip: dict, answers: dict, notes: str = "", bike_share: bool = False) -> dict:
     import app
     from agents import SQLiteSession
-    from route_agents import critic
+    from route_agents import critic, planner, profile_reader
 
-    profile = survey_profile(answers)
+    tally = planner.TOKENS.set({})  # counts every model call below, by agent
+    profile = rider_profile.from_survey(rider_profile.SurveyAnswers(use_bike_share=bike_share, **answers))
+    if notes:  # the notes go through the profile reader first, as in the app's survey
+        profile = rider_profile.apply_tweaks(profile, await profile_reader.read_notes(notes))
     hooks = app.RecordToolCalls()
     session = SQLiteSession(str(uuid.uuid4()), ":memory:")
     message = f"Plan a bike route from {trip['origin']['name']} to {trip['destination']['name']}."
@@ -392,6 +395,8 @@ async def _agent_trip(trip: dict, answers: dict) -> dict:
         return {"trip": trip["id"], "error": f"{type(e).__name__}: {str(e)[:200]}"}
     finally:
         tools.PROFILE.reset(token)
+        tokens = planner.TOKENS.get()
+        planner.TOKENS.reset(tally)
     seconds = round(time.monotonic() - start)
     final = verdicts[-1] if verdicts else None
     record = tools.ROUTES.get(final.route_id) if final and final.route_id else None
@@ -406,6 +411,8 @@ async def _agent_trip(trip: dict, answers: dict) -> dict:
         "unavoidable_disclosed": bool(final and any("Unavoidable" in i.detail for i in final.issues)),
         "final_route_meets_limit": meets,
         "tool_calls": len(hooks.tool_calls), "reply_words": len(reply.split()),
+        "tokens": tokens,
+        **{k: sum(t[k] for t in tokens.values()) for k in ("calls", "input", "cached_input", "output", "thinking")},
     }
 
 
@@ -416,6 +423,10 @@ def part_c(trips: list[dict]) -> dict:
     for t in chosen:  # one at a time: each run already makes parallel model calls
         print(f"  agents: {t['id']}", flush=True)
         rows.append(asyncio.run(_agent_trip(t, answers)))
+    # Grader task 1: notes read by the profile reader, a coffee stop, Citi Bike.
+    print("  agents: grader task 1", flush=True)
+    rows.append({**asyncio.run(_agent_trip(TASK_1, TASK_1["answers"], TASK_1["notes"], bike_share=True)),
+                 "trip": "task 1"})
     ok = [r for r in rows if "error" not in r]
     summary = {
         "trips": len(rows), "errors": len(rows) - len(ok), "rider": "new rider",
@@ -425,8 +436,26 @@ def part_c(trips: list[dict]) -> dict:
         "max_seconds": max((r["seconds"] for r in ok), default=None),
         "final_meets_limit": sum(bool(r["final_route_meets_limit"]) for r in ok),
         "unavoidable_disclosed": sum(r["unavoidable_disclosed"] for r in ok),
+        "tokens": _token_summary(ok),
     }
     return {"rows": rows, "summary": summary}
+
+
+TASK_1 = {"id": "task 1", "origin": {"name": "Columbus Circle"}, "destination": {"name": "Chelsea Piers"},
+          "answers": {"elevation": 3, "speed": 2, "scenery": 5},
+          "notes": "My knee is a bit sore today, and I want to grab a coffee on the way."}
+
+
+def _token_summary(rows: list[dict]) -> dict:
+    """Mean and max tokens per task, overall and by agent."""
+    keys = ("calls", "input", "cached_input", "output", "thinking")
+    agents = sorted({a for r in rows for a in r.get("tokens", {})})
+    return {
+        "mean": {k: _mean(r.get(k) for r in rows) for k in keys},
+        "max": {k: max((r.get(k) or 0 for r in rows), default=None) for k in keys},
+        "by_agent": {a: {k: _mean((r.get("tokens", {}).get(a) or {}).get(k, 0) for r in rows) for k in keys}
+                     for a in agents},
+    }
 
 
 # --- report ---
@@ -540,14 +569,30 @@ def report(results: dict) -> tuple[str, str]:
     if "C" in results:
         s = results["C"]["summary"]
         add("Part C: planner and critic agents",
-            f"{s['trips']} trips with the new-rider survey (3% climb limit), own bike, through the live "
-            f"planner/critic loop on Gemini. Accepted {s['accepted']} of {s['trips'] - s['errors']}; sent back at least "
+            f"{s['trips']} tasks: five trips with the new-rider survey (3% climb limit), own bike, through the live "
+            f"planner/critic loop on Gemini, plus grader task 1 (notes, a coffee stop, Citi Bike). Accepted {s['accepted']} of {s['trips'] - s['errors']}; sent back at least "
             f"once on {s['sent_back']}; mean {_fmt(s['mean_rounds'])} rounds and {_fmt(s['mean_seconds'])} s "
             f"(max {s['max_seconds']} s); final route meets the limit on {s['final_meets_limit']}, with unavoidable "
             f"climbs disclosed on {s['unavoidable_disclosed']}.")
         keys = ["trip", "seconds", "rounds", "sent_back", "accepted", "must_fix_first_round",
                 "reply_issues_last_round", "unavoidable_disclosed", "final_route_meets_limit", "tool_calls", "error"]
         add("Per trip", table=(keys, [[_fmt(r.get(k)) for k in keys] for r in results["C"]["rows"]]))
+        t = s.get("tokens")
+        if t:
+            add("Tokens per task",
+                "Model tokens per task (one rider message, planner and critic rounds included; task 1 also reads the "
+                "survey notes), counted from the Agents SDK's usage on each run. Thinking tokens are part of output "
+                "(Google bills them as output). Cached input is part of input. A round cut off by the time budget "
+                "isn't counted, so these are lower bounds when that happens. Cost = input x input price + output x "
+                "output price, at the model's Vertex AI rates.")
+            cols = ["calls", "input", "cached_input", "output", "thinking"]
+            rows = [["mean per task"] + [_fmt(t["mean"][k]) for k in cols],
+                    ["max per task"] + [_fmt(t["max"][k]) for k in cols]]
+            rows += [[f"{a} (mean)"] + [_fmt(v[k]) for k in cols] for a, v in t["by_agent"].items()]
+            add("Tokens", table=([""] + cols, rows))
+            rows = [[r["trip"], r.get("rounds"), r.get("calls"), r.get("input"), r.get("output"), r.get("thinking")]
+                    for r in results["C"]["rows"] if "error" not in r]
+            add("Tokens by trip", table=(["Trip", "Rounds", "Model calls", "Input", "Output", "Thinking"], rows))
     if "D" in results:
         add("Part D: bridge elevation, 10 m model vs LiDAR",
             "Every trip whose route (default survey, own bike) crosses a bridge, scored three ways: the 10 m "

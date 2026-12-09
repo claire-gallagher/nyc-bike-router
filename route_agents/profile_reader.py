@@ -8,7 +8,7 @@ from agents import Agent, AgentOutputSchema, ModelSettings, Runner
 from agents.extensions.models.litellm_model import LitellmModel
 
 from rider_profile import ProfileTweaks
-from route_agents.planner import MODEL, vertex_project
+from route_agents.planner import MODEL, count_tokens, vertex_project
 
 INSTRUCTIONS = """
 You read a bike rider's notes about today's ride in New York City and turn them into profile
@@ -38,4 +38,5 @@ def build_reader() -> Agent:
 async def read_notes(notes: str) -> ProfileTweaks:
     """The model's structured reading of the notes. Raises if the call fails or the output won't parse."""
     result = await Runner.run(build_reader(), notes, max_turns=1)
+    count_tokens(result)
     return result.final_output

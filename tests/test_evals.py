@@ -83,3 +83,26 @@ def test_overlap_is_the_share_of_a_route_on_another():
     assert score.overlap(north, beside) == 1.0
     assert score.overlap(half, north) == pytest.approx(0.5, abs=0.02)
     assert score.overlap(north, [(40.70, -73.90), (40.71, -73.90)]) == 0.0
+
+
+def test_token_use_is_counted_by_agent_only_when_a_tally_is_set():
+    from types import SimpleNamespace
+
+    from agents.usage import Usage
+    from route_agents import planner
+
+    def run(name, inp, out):
+        return SimpleNamespace(last_agent=SimpleNamespace(name=name),
+                               context_wrapper=SimpleNamespace(usage=Usage(requests=1, input_tokens=inp, output_tokens=out)))
+
+    planner.count_tokens(run("Planner", 10, 5))  # no tally: nothing happens
+    tally = planner.TOKENS.set({})
+    try:
+        planner.count_tokens(run("Planner", 1000, 200))
+        planner.count_tokens(run("Planner", 1500, 100))
+        planner.count_tokens(run("Critic", 800, 50))
+        got = planner.TOKENS.get()
+    finally:
+        planner.TOKENS.reset(tally)
+    assert got["Planner"] == {"calls": 2, "input": 2500, "cached_input": 0, "output": 300, "thinking": 0}
+    assert got["Critic"]["input"] == 800 and planner.TOKENS.get() is None

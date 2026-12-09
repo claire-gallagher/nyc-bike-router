@@ -21,6 +21,7 @@ import rider_profile  # noqa: E402
 from route_agents import profile_reader  # noqa: E402
 import tools  # noqa: E402  (reads keys from the environment)
 from route_agents import critic  # noqa: E402
+from route_agents import planner  # noqa: E402
 from route_agents.planner import build_planner  # noqa: E402
 
 # Traces upload to OpenAI by default, which needs an OpenAI key. We're on Gemini.
@@ -53,6 +54,12 @@ class RecordToolCalls(RunHooks):
         self.tool_calls.append(call)
         if self.events:
             await self.events.put({"type": "tool_end", "id": context.tool_call_id, **call})
+
+
+def log_tokens(endpoint: str, tally_token) -> None:
+    """One log line per request with its model token use by agent (Cloud Run keeps stdout as logs)."""
+    print(json.dumps({"tokens": endpoint, **(planner.TOKENS.get() or {})}), flush=True)
+    planner.TOKENS.reset(tally_token)
 
 
 # --- Session Store ---
@@ -89,6 +96,7 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
     session_id = request.session_id or str(uuid.uuid4())
     session = SQLiteSession(session_id, SESSIONS_DB)
     token = tools.PROFILE.set(request.profile)  # the tools fall back to it; reset when this request ends
+    tally = planner.TOKENS.set({})
     reviews: list[critic.CriticVerdict] = []
 
     async def emit(event: dict):
@@ -109,6 +117,7 @@ async def run_chat(request: ChatRequest, hooks: RecordToolCalls) -> ChatResponse
         response = f"Model call failed: {type(e).__name__}: {str(e)[:300]}"
     finally:
         tools.PROFILE.reset(token)
+        log_tokens("/chat", tally)
     return ChatResponse(response=response, session_id=session_id, tool_calls=hooks.tool_calls, reviews=reviews)
 
 
@@ -163,10 +172,13 @@ async def make_profile(answers: rider_profile.SurveyAnswers):
     profile = rider_profile.from_survey(answers)
     if not answers.notes.strip():
         return ProfileResponse(profile=profile)
+    tally = planner.TOKENS.set({})
     try:
         tweaks = await profile_reader.read_notes(answers.notes)
     except Exception as e:
         return ProfileResponse(profile=profile, notes_error=f"{type(e).__name__}: {str(e)[:200]}")
+    finally:
+        log_tokens("/profile", tally)
     return ProfileResponse(profile=rider_profile.apply_tweaks(profile, tweaks), tweaks=tweaks)
 
 
