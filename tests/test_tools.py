@@ -170,6 +170,18 @@ def test_bike_share_rides_from_origin_to_a_roomy_end_dock(docks):
     geo = tools.route_geojson(r["route_id"])
     assert [w["kind"] for w in geo["properties"]["walks"]] == ["from_end_dock"]
     assert [d["name"] for d in geo["properties"]["docks"]] == ["Citi Bike dock: Roomy"]
+    backups = geo["properties"]["backup_docks"]  # the map marks them, not only the text
+    assert backups[0]["name"] == "Also Roomy" and backups[0]["open_docks"] == 5 and "lat" in backups[0]
+    assert "_backup_docks" not in share
+
+
+def test_map_colors_runs_by_grade_on_a_ramp(fakes):
+    fakes["segments"] = [(200, 0), (200, 4), (200, 8), (200, 0)]
+    out = json.loads(tools.plan_bike_route("A", "B", max_uphill_pct=10))
+    feats = tools.route_geojson(out["routes"][0]["route_id"])["features"]
+    steady = [f["properties"]["grade_pct"] for f in feats
+              if len(f["geometry"]["coordinates"]) > 8]  # the long runs, not the 30 m blends between them
+    assert steady == [0.0, 4.0, 8.0, 0.0]
 
 
 def test_nearly_full_dock_is_used_with_a_warning_when_nothing_better(docks):

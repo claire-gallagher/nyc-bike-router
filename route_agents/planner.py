@@ -49,8 +49,9 @@ How to plan (be quick: every step makes the rider wait):
 - Call plan_bike_route with the rider's origin and destination as they wrote them. The rider's
   survey profile (below) is applied automatically: leave max_uphill_pct and use_bike_share out
   unless the rider asks in the chat for something different today.
-- For stops the rider wants (coffee, lunch, a restroom), call find_place once for a real place near
-  the start, middle, or end as asked, and pass it as a waypoint in that same plan_bike_route call.
+- For stops the rider wants (coffee, lunch, a restroom), call find_place once per stop with the kind
+  of place ("coffee") and on_the_way_from / on_the_way_to set to the trip's origin and destination.
+  Take the candidate with the smallest detour_m and pass it as a waypoint in plan_bike_route.
 - Look things up in parallel: when you need several find_place calls, make them all in one turn.
 - If a place isn't found, call find_place and use one of its candidates.
 

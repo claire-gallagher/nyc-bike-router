@@ -35,19 +35,20 @@ def _key() -> str:
     return key
 
 
-def search_places(query: str, limit: int = 5) -> list[dict]:
+def search_places(query: str, limit: int = 5, near: tuple[float, float, float] | None = None) -> list[dict]:
     """Places matching a text query in New York City, nearest the city center first: name, label, lat, lng, layer.
 
+    near: (lat, lng, radius_km) to search only within that circle, nearest its center first.
     Send the query bare: Pelias matches "Little Island" better than "Little Island, New York, NY".
     """
-    params = {
-        "text": query,
-        "focus.point.lat": NYC_CENTER[0],
-        "focus.point.lon": NYC_CENTER[1],
-        **{f"boundary.rect.{k}": v for k, v in NYC_BOX.items()},
-        "size": limit,
-        "api_key": _key(),
-    }
+    if near:
+        lat, lng, radius_km = near
+        area = {"focus.point.lat": lat, "focus.point.lon": lng, "boundary.circle.lat": lat,
+                "boundary.circle.lon": lng, "boundary.circle.radius": max(1, round(radius_km))}  # whole km only
+    else:
+        area = {"focus.point.lat": NYC_CENTER[0], "focus.point.lon": NYC_CENTER[1],
+                **{f"boundary.rect.{k}": v for k, v in NYC_BOX.items()}}
+    params = {"text": query, **area, "size": limit, "api_key": _key()}
     try:
         resp = requests.get(GEOCODE_URL, params=params, timeout=15)
         data = resp.json()

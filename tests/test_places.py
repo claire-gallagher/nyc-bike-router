@@ -22,7 +22,7 @@ def test_clean_query(raw, cleaned):
 def sources(monkeypatch):
     found = {"geoclient": [], "pelias": []}
     monkeypatch.setattr(geoclient, "search", lambda q: found["geoclient"])
-    monkeypatch.setattr(stadia, "search_places", lambda q, limit: found["pelias"])
+    monkeypatch.setattr(stadia, "search_places", lambda q, limit, near=None: found["pelias"])
     places._first_hit.cache_clear()
     return found
 
@@ -70,7 +70,7 @@ def test_latlng_outside_service_area_is_rejected(sources):
 def test_resolve_stops_at_first_source_and_caches(sources, monkeypatch):
     calls = []
     monkeypatch.setattr(geoclient, "search", lambda q: calls.append("geoclient") or [GEOCLIENT])
-    monkeypatch.setattr(stadia, "search_places", lambda q, limit: calls.append("pelias") or [PELIAS])
+    monkeypatch.setattr(stadia, "search_places", lambda q, limit, near=None: calls.append("pelias") or [PELIAS])
     places.resolve("Riverside Dr & W 96 St")
     places.resolve("Riverside Dr & W 96 St")
     assert calls == ["geoclient"]  # Pelias never asked; second lookup came from the cache
@@ -94,3 +94,47 @@ def test_a_neighborhood_is_offered_labeled_but_not_picked_silently(sources):
         places.resolve("Chelsea")
     [c] = places.find_places("Chelsea")
     assert "center point" in c["note"]
+
+
+def test_stops_on_the_way_are_ranked_by_detour(monkeypatch):
+    """Columbus Circle to Chelsea Piers: a cafe on the way beats one far off to the east."""
+    def venue(name, lat, lng, layer="venue"):
+        return {"label": f"{name}, New York, NY, USA", "name": name, "lat": lat, "lng": lng, "layer": layer}
+
+    asked = {}
+
+    def search(q, limit, near=None):
+        asked.update(q=q, near=near)
+        return [venue("Far East Coffee", 40.7527, -73.9772), venue("On The Way Coffee", 40.7580, -73.9930),
+                venue("Coffee Street", 40.7600, -73.9900, layer="street")]
+    monkeypatch.setattr(stadia, "search_places", search)
+    monkeypatch.setattr(geoclient, "search", lambda q: [])
+    found = places.find_stops_on_the_way("coffee", "40.7681,-73.9819", "40.7466,-74.0080")
+    assert [c["name"].split(",")[0] for c in found] == ["On The Way Coffee", "Far East Coffee"]  # streets dropped
+    assert found[0]["detour_m"] < 100 < found[1]["detour_m"]
+    lat, lng, radius_km = asked["near"]  # searched around the trip, not the city center
+    assert lat == pytest.approx(40.757, abs=0.001) and 1 <= radius_km <= 3
+
+
+def test_find_place_reports_the_detour_for_a_stop(monkeypatch):
+    import json
+    import tools
+    monkeypatch.setattr(places, "find_stops_on_the_way", lambda q, o, d: [
+        {"name": "On The Way Coffee", "lat": 40.758, "lng": -73.993, "type": "venue",
+         "source": "OpenStreetMap (Pelias)", "detour_m": 40}])
+    out = json.loads(tools.find_place("coffee", "Columbus Circle", "Chelsea Piers"))
+    assert out["candidates"][0]["detour_m"] == 40 and out["candidates"][0]["use_as"] == "40.758000,-73.993000"
+    monkeypatch.setattr(places, "find_stops_on_the_way", lambda q, o, d: [])
+    assert "near the trip" in tools.find_place("coffee", "A", "B")  # an error the model can act on
+
+
+def test_a_stop_passed_back_as_coordinates_keeps_its_name():
+    use_as = places.remember_name(40.75222, -74.001701, "Think Coffee, New York, NY, USA")
+    assert places.resolve(use_as)["name"] == "Think Coffee"
+
+
+def test_an_intersection_is_not_searched_as_a_stop(monkeypatch):
+    import tools
+    monkeypatch.setattr(places, "find_stops_on_the_way", lambda *a: pytest.fail("searched for venues"))
+    monkeypatch.setattr(places, "find_places", lambda q: [GEOCLIENT])
+    assert "Riverside Drive" in tools.find_place("Riverside Dr & W 96 St", "Columbus Circle", "Chelsea Piers")

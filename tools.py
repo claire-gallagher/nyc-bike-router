@@ -9,6 +9,7 @@ compact summaries. The frontend fetches geometry from GET /routes/{route_id}.
 """
 
 import json
+import re
 from contextvars import ContextVar
 import threading
 import uuid
@@ -132,13 +133,14 @@ def plan_bike_route(
     except MapsError as e:
         return _error(str(e))
 
-    ride_stops, walks, docks, share_info = stops, [], [], None
+    ride_stops, walks, docks, backup_docks, share_info = stops, [], [], [], None
     if use_bike_share:
         legs = _end_dock_leg(stops[-1])
         if isinstance(legs, str):
             return _error(legs)
         end_dock, walks, share_info = legs
         ride_stops, docks = [*stops[:-1], end_dock], [end_dock]
+        backup_docks = share_info.pop("_backup_docks", [])
 
     lanes = bike_lanes.load()
     try:
@@ -172,7 +174,7 @@ def plan_bike_route(
 
         route_id = _store({
             "route": r, "analysis": a, "tiers": tiers, "stops": stops, "walks": walks, "docks": docks,
-            "limits": {"max_uphill_pct": max_uphill_pct}, "bike_share": share_info, "batch": batch,
+            "backup_docks": backup_docks, "limits": {"max_uphill_pct": max_uphill_pct}, "bike_share": share_info, "batch": batch,
         })
         summary = {
             "route_id": route_id,
@@ -309,7 +311,7 @@ def _end_dock_leg(destination: dict):
     roomy = [d for d in ends if d["docks"] >= MIN_OPEN_DOCKS]
     ranked = roomy + [d for d in ends if d not in roomy]  # nearest roomy dock first, then nearly full ones
     end = ranked[0]
-    dock = {"name": f"Citi Bike dock: {end['name']}", "lat": end["lat"], "lng": end["lng"]}
+    dock = {"name": f"Citi Bike dock: {end['name']}", "lat": end["lat"], "lng": end["lng"], "open_docks": end["docks"]}
     try:
         w = stadia.compute_walk(dock, destination)
     except MapsError as e:
@@ -325,6 +327,9 @@ def _end_dock_leg(destination: dict):
         "note": ("The ride starts at the origin: the rider picks up a bike there in the Citi Bike app. Open-slot "
                  "counts are live and change minute to minute; if the end dock fills up, use a backup dock."),
     }
+    # For the map: the backups as points, not just text.
+    report["_backup_docks"] = [{"name": d["name"], "lat": d["lat"], "lng": d["lng"], "open_docks": d["docks"]}
+                               for d in ranked[1:3]]
     if end["docks"] < MIN_OPEN_DOCKS:
         report["warning"] = f"Every dock in reach is nearly full; {end['name']} has only {end['docks']} open."
     return dock, [walk], report
@@ -356,24 +361,39 @@ def get_grade_details(route_id: str) -> str:
     })
 
 
-def find_place(query: str) -> str:
+def find_place(query: str, on_the_way_from: str = "", on_the_way_to: str = "") -> str:
     """Look up a place in New York City and get candidates to use as an origin, destination, or waypoint.
 
     Use this when a place name is ambiguous or plan_bike_route could not find it. Pass a landmark's
     official name without the city ("General Grant National Memorial", not "Grant's Tomb, NYC"), a
     street address with house number and borough, or an intersection ("Broadway & W 110 St, Manhattan").
 
+    For a stop on the way (coffee, lunch, a restroom), pass just the kind of place as query ("coffee")
+    and the trip's origin and destination as on_the_way_from and on_the_way_to: you get real venues
+    near the trip, fewest meters out of the way (detour_m) first. Use the first unless the rider
+    asked for a particular one; don't add cross streets to the query.
+
     Args:
-        query: The place to look up.
+        query: The place to look up, or the kind of stop ("coffee").
+        on_the_way_from: For a stop: the trip's origin, as passed to plan_bike_route.
+        on_the_way_to: For a stop: the trip's destination.
     """
+    # Only a kind of place is searched along the trip: an address or intersection is looked up as usual.
+    on_the_way = bool(on_the_way_from and on_the_way_to) and "&" not in query and not re.search(r"\d", query)
     try:
-        found = places.find_places(query)
+        found = (places.find_stops_on_the_way(query, on_the_way_from, on_the_way_to) if on_the_way
+                 else places.find_places(query))
     except MapsError as e:
         return _error(str(e))
     if not found:
+        if on_the_way:
+            return _error(f"No '{query}' found near the trip. Try a broader kind of place ('cafe' for "
+                          "'espresso bar'), or plan without the stop and tell the rider.")
         return _error(f"Nothing found for '{query}' in New York City. Try the official name, a street address with borough, or an intersection.")
     return json.dumps({"candidates": [
-        {"name": c["name"], "type": c["type"], "source": c["source"], "use_as": f"{c['lat']:.6f},{c['lng']:.6f}",
+        {"name": c["name"], "type": c["type"], "source": c["source"],
+         "use_as": places.remember_name(c["lat"], c["lng"], c["name"]),
+         **({"detour_m": c["detour_m"]} if "detour_m" in c else {}),
          **({"note": c["note"]} if c.get("note") else {})}
         for c in found
     ]})
@@ -402,7 +422,11 @@ def route_geojson(route_id: str) -> dict | None:
             cls = "artifact" if s.possible_artifact else "over_up"
         else:
             cls = "nodata" if g is None else "moderate" if g >= 2 else "flat"  # descents count as flat
-        key = (cls, tiers[i])
+        # The map colors each run on a continuous ramp: the sustained (30 m) grade to the nearest
+        # 0.5%, descents as 0. Runs break where that, the class, or the lane changes.
+        sustained = a.long_pct[i] if a.long_pct[i] is not None else g
+        ramp = None if sustained is None else round(max(sustained, 0.0) * 2) / 2
+        key = (cls, tiers[i], ramp)
         if run is None or run["key"] != key:
             run = {"key": key, "coords": [[a.points[i][1], a.points[i][0]]], "grades": []}
             features.append(run)
@@ -424,10 +448,11 @@ def route_geojson(route_id: str) -> dict | None:
                        "walks": [{"kind": w["kind"], "coords": [[lng, lat] for lat, lng in w["points"]]}
                                  for w in record.get("walks", [])],
                        "docks": record.get("docks", []),
+                       "backup_docks": record.get("backup_docks", []),
                        "cue_sheet": cue_sheet(record["route"]["steps"])},
         "features": [
             {"type": "Feature", "geometry": {"type": "LineString", "coordinates": f["coords"]},
-             "properties": {"grade_class": f["key"][0], "bike_facility": f["key"][1],
+             "properties": {"grade_class": f["key"][0], "bike_facility": f["key"][1], "grade_pct": f["key"][2],
                             "max_grade_pct": round(max(f["grades"]), 1) if f["grades"] else None}}
             for f in features
         ],

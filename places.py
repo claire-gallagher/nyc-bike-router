@@ -72,6 +72,44 @@ def find_places(query: str, limit: int = 5) -> list[dict]:
     return [c for c in candidates if in_service_area(c["lat"], c["lng"])][:limit]
 
 
+# Names of places find_place returned, by the "lat,lng" it gave the model to use: so a stop passed
+# back as coordinates still shows on the map as "Think Coffee", not as a pair of numbers.
+_NAMED: dict[str, str] = {}
+
+
+def remember_name(lat: float, lng: float, name: str) -> str:
+    key = f"{lat:.6f},{lng:.6f}"
+    _NAMED[key] = name.split(",")[0]
+    return key
+
+
+STOP_SEARCH_SIZE = 25  # venues fetched around the trip before ranking by detour
+STOP_REACH_M = 600  # how far beyond the straight line between the ends a stop is looked for
+
+
+def find_stops_on_the_way(query: str, origin: str, destination: str, limit: int = 5) -> list[dict]:
+    """Venues matching query (e.g. "coffee") near the trip from origin to destination, ranked by how far
+    out of the way each is: detour_m = straight-line (origin -> venue -> destination) - (origin -> destination).
+    """
+    from grade import haversine_m
+
+    o, d = resolve(origin), resolve(destination)
+    a, b = (o["lat"], o["lng"]), (d["lat"], d["lng"])
+    direct = haversine_m(a, b)
+    mid = ((a[0] + b[0]) / 2, (a[1] + b[1]) / 2)
+    found = stadia.search_places(clean_query(query), limit=STOP_SEARCH_SIZE,
+                                 near=(*mid, (direct / 2 + STOP_REACH_M) / 1000))
+    out = []
+    for p in found:
+        if p["layer"] != "venue" or not in_service_area(p["lat"], p["lng"]):
+            continue
+        at = (p["lat"], p["lng"])
+        out.append({"name": p["label"] or p["name"], "lat": p["lat"], "lng": p["lng"], "type": "venue",
+                    "source": "OpenStreetMap (Pelias)",
+                    "detour_m": round(haversine_m(a, at) + haversine_m(at, b) - direct)})
+    return sorted(out, key=lambda c: c["detour_m"])[:limit]
+
+
 @functools.lru_cache(maxsize=1024)
 def _first_hit(text: str) -> tuple | None:
     """The best match for a cleaned query, asking each source in turn and stopping at the first hit.
@@ -98,7 +136,7 @@ def resolve(place: str) -> dict:
         lat, lng = float(m[1]), float(m[2])
         if not in_service_area(lat, lng):
             raise MapsError(f"{place} is outside the area this router covers (the five boroughs of New York City).")
-        return {"name": place.strip(), "lat": lat, "lng": lng}
+        return {"name": _NAMED.get(f"{lat:.6f},{lng:.6f}", place.strip()), "lat": lat, "lng": lng}
     found = _first_hit(clean_query(place))
     if not found:
         raise MapsError(
