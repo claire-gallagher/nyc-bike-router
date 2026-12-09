@@ -5,6 +5,12 @@ until the survey profile sets them (see rider_profile.RiderProfile).
 
 Grades are percent, signed by travel direction: positive is uphill, negative is downhill. Only climbs
 are ever flagged: on a bike, descents are not a constraint.
+
+Climbs are found from the 10 m and 30 m grades, so the rider sees every steep pitch, but a climb only
+fails a route when it stays over the limit across RIDE_WINDOW_M (100 m): a rider can push through a
+short steep block (or walk it); a sustained climb is what wears a new rider out. (Project 1's skating
+rule failed any pitch over the limit longer than 75 m or 3 m high: on skates the short pitch is the
+danger.)
 """
 
 import math
@@ -17,12 +23,14 @@ from elevation import get_elevations
 SPACING_M = 5  # resample the route every this many meters
 SHORT_WINDOW_M = 10  # catches brief steep stretches
 LONG_WINDOW_M = 30  # measures sustained hills
+RIDE_WINDOW_M = 100  # a bike climb is judged over this: shorter, steeper pitches can be pushed through
 ARTIFACT_PCT = 12  # steeper than this is probably a bridge/overpass, not a real hill
 MERGE_GAP_M = 10  # join climbs closer than this
 MIN_CHANGE_M = 1.0  # ignore climbs that gain less than this
 
 
-# Grade limits (percent) for bikes by the survey's elevation score: 1 = flat, 5 = bring it on.
+# Grade limits (percent) for bikes by the survey's elevation score: 1 = flat, 5 = bring it on. A climb
+# fails a route when its grade over RIDE_WINDOW_M is above the limit; steeper short pitches don't.
 # Anchored on bike-facility design guidance: 5% is the desirable maximum for any length, steeper is
 # acceptable only for short distances. Sized for a Citi Bike classic (heavy, 3 gears).
 # Only climbs are limited: a bike can brake, so descents are never flagged. 5 tops out at ARTIFACT_PCT: anything steeper is already set aside as a likely data
@@ -49,6 +57,8 @@ class Stretch:
     prev_street: str | None  # the streets before and after, as rough cross streets
     next_street: str | None
     possible_artifact: bool
+    ride_grade_pct: float = 0.0  # steepest grade over RIDE_WINDOW_M within the climb
+    fails: bool = False  # sustained over the limit for RIDE_WINDOW_M with real gain: fails the route
 
     @property
     def length_m(self) -> float:
@@ -63,6 +73,7 @@ class RouteAnalysis:
     elevations: list[float | None]  # meters at each point; None where there's no data
     short_pct: list[float | None]  # short-window grade at each point
     long_pct: list[float | None]
+    ride_pct: list[float | None] | None = None  # RIDE_WINDOW_M grade; None: built by hand, use long_pct
 
 
 def haversine_m(a: tuple[float, float], b: tuple[float, float]) -> float:
@@ -133,6 +144,7 @@ def analyze_route(steps: list[dict], elevation_fn=get_elevations) -> RouteAnalys
         elevations=elevations,
         short_pct=window_grades(dists, elevations, SHORT_WINDOW_M, SPACING_M),
         long_pct=window_grades(dists, elevations, LONG_WINDOW_M, SPACING_M),
+        ride_pct=window_grades(dists, elevations, RIDE_WINDOW_M, SPACING_M),
     )
 
 
@@ -194,6 +206,8 @@ def find_stretches(a: RouteAnalysis, max_up: float) -> list[Stretch]:
         before = [s for s in a.streets[:lo] if s != street]
         after = [s for s in a.streets[hi + 1:] if s != street]
         max_grade = max(short, default=0.0)
+        ride_src = a.ride_pct if a.ride_pct is not None else a.long_pct
+        ride = max((g for g in ride_src[lo:hi + 1] if g is not None), default=0.0)
         stretches.append(Stretch(
             start_m=a.dist_m[lo],
             end_m=a.dist_m[hi],
@@ -204,6 +218,8 @@ def find_stretches(a: RouteAnalysis, max_up: float) -> list[Stretch]:
             prev_street=before[-1] if before else None,
             next_street=after[0] if after else None,
             possible_artifact=max_grade > ARTIFACT_PCT,
+            ride_grade_pct=round(ride, 1),
+            fails=ride > max_up and gain > WALKABLE_CLIMB_M,
         ))
     return stretches
 
@@ -237,13 +253,14 @@ def data_gaps(a: RouteAnalysis) -> list[dict]:
     return gaps
 
 
-# A climb this small can be walked (or ground out in a low gear), so it doesn't fail a score.
+# A climb that gains no more than this never fails a route, whatever its grade (it guards low limits).
 WALKABLE_CLIMB_M = 3.0
-WALKABLE_CLIMB_LENGTH_M = 75
 
 
 def is_walkable_climb(s: Stretch) -> bool:
-    return s.elevation_change_m <= WALKABLE_CLIMB_M and s.length_m <= WALKABLE_CLIMB_LENGTH_M
+    """A short pitch: over the limit somewhere, but not sustained over it for RIDE_WINDOW_M. It is
+    reported to the rider (push through it or walk it) but doesn't fail the route."""
+    return not s.fails
 
 
 def suitability(a: RouteAnalysis) -> dict[int, dict]:

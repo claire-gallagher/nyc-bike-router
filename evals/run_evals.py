@@ -427,7 +427,7 @@ def lidar_elevations(points):
 
 
 def _climbs(a, limit):
-    """Real climbs over limit that are too long to walk: the ones that fail a route."""
+    """Real climbs sustained over the limit for grade.RIDE_WINDOW_M: the ones that fail a route."""
     return [s for s in grade.find_stretches(a, limit) if not s.possible_artifact and not grade.is_walkable_climb(s)]
 
 
@@ -644,8 +644,8 @@ def report(results: dict) -> tuple[str, str]:
         add("Part A: this app vs plain routing and Google", head + " Climb limits come from the survey: new rider "
             "(hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The "
             "scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway "
-            "(a green detour). A long climb is one over the limit that is too long "
-            "to walk.")
+            "(a green detour). A long climb stays over the limit for 100 m or more; "
+            "shorter steep pitches do not fail a route.")
         rows = [[s["rider"], s["system"], s["trips"], _fmt(s.get("meets_limit"), True),
                  _fmt(s.get("long_climbs_over_limit")), _fmt(s.get("steepest_climb_pct")), _fmt(s.get("climb_m")),
                  _fmt(s.get("protected_share"), True), _fmt(s.get("no_lane_share"), True),
@@ -780,14 +780,14 @@ def report(results: dict) -> tuple[str, str]:
             f"{s['km']} km), graded with the USGS 10 m model the app uses and with the 2017 NYC LiDAR bare-earth "
             "DEM averaged to 1 m (streamed from NOAA's copy along each route; the survey Project 1 used). Bridges get "
             "the same LiDAR deck heights in both, so differences come from streets. A climb counts when it is over "
-            "the limit and too long to walk. Missed: LiDAR finds it and 10 m has nothing within 50 m. Invented: the "
+            "the limit sustained over 100 m (the rule that fails a route). Missed: LiDAR finds it and 10 m has nothing within 50 m. Invented: the "
             f"reverse. Mean elevation difference {_fmt(s['mean_abs_diff_m'])} m.")
         rows = [["USGS 10 m", _fmt(s["steepest_usgs"]), _fmt(s["climb_m_usgs"])],
                 ["LiDAR 1 m", _fmt(s["steepest_lidar"]), _fmt(s["climb_m_lidar"])]]
         add("Averages per route", table=(["Elevation", "Steepest climb %", "Climbing m"], rows))
         rows = [[f"{k}%", v["climbs_lidar"], v["climbs_usgs"], v["missed_by_usgs"], v["false_in_usgs"],
                  v["verdict_differs"]] for k, v in s["by_limit"].items()]
-        add("Climbs too long to walk, at each survey limit", table=(
+        add("Climbs sustained over the limit, at each survey limit", table=(
             ["Limit", "Found by LiDAR", "Found by 10 m", "Missed by 10 m", "Invented by 10 m",
              "Routes where pass/fail differs"], rows))
         missed = [[r["trip"], r["system"], k, "; ".join(r[f"missed_by_usgs_{k}"])]

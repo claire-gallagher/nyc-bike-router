@@ -113,7 +113,8 @@ def describe(profile: RiderProfile) -> str:
     """The profile in plain words, for the planner's instructions."""
     lines = [
         f"- Climbs: at most {profile.max_uphill_pct:g}% (pass max_uphill_pct={profile.max_uphill_pct:g}). "
-        "Short climbs over the limit can be walked; descents never count against a route.",
+        "Only climbs over the limit for more than about 100 m fail a route; shorter steep pitches can be pushed "
+        "through or walked. Descents never count against a route.",
         f"- Bike: {'Citi Bike (pass use_bike_share=true): the ride ends at a dock with open slots, then a walk'
                     if profile.use_bike_share else 'their own bike (use_bike_share=false)'}.",
         f"- Protected bike lanes: weight {profile.protected_lane_weight:.2f} of 1. A safer route may be up to "

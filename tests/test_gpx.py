@@ -70,7 +70,7 @@ def test_approval_carries_the_warnings_into_the_file(fakes):
     fakes["bridges"] = [{"name": "Test Bridge", "start": 10, "end": 40, "deck_coverage": 0.0}]
     rid, record = plan("A", "B")
     warned = gpx.warnings(record)
-    assert any("too long to walk" in w for w in warned) and any("Test Bridge" in w for w in warned)
+    assert any("more than about 100 m" in w for w in warned) and any("Test Bridge" in w for w in warned)
     root = export(rid, record)
     desc = root.find("g:metadata/g:desc", NS).text
     assert "approved by the rider" in desc and "Test Bridge" in desc

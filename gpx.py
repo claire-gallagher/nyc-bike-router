@@ -34,8 +34,8 @@ def warnings(record: dict) -> list[str]:
     long_climbs = s.get("stretches_over_limits", {}).get("uphill_too_long_to_walk", 0)
     if long_climbs:
         limit = record.get("limits", {}).get("max_uphill_pct")
-        out.append(f"{long_climbs} climb(s) steeper than your {limit:g}% limit and too long to walk easily."
-                   if limit is not None else f"{long_climbs} climb(s) too long to walk easily.")
+        out.append(f"{long_climbs} climb(s) steeper than your {limit:g}% limit for more than about 100 m."
+                   if limit is not None else f"{long_climbs} climb(s) over your limit for more than about 100 m.")
     estimated = [b["name"] for b in s.get("bridges", []) if b.get("deck_heights") != "lidar"]
     if estimated:
         out.append("Bridge grades are estimated, not measured: " + ", ".join(dict.fromkeys(estimated))

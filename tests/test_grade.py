@@ -145,6 +145,18 @@ def test_long_climb_fails():
     assert verdicts(analyze([(100, 0), (150, 6), (100, 0)]))[2] == "no"  # 9 m up at 6%, limit 5%
 
 
+def test_short_steep_pitch_fails_only_when_100m_grade_is_over_limit():
+    # 60 m at 9% (5.4 m up): averaged over 100 m that is 5.4%, so it fails at 3% and 5% but a
+    # rider who chose 7% can push through it.
+    v = verdicts(analyze([(200, 0), (60, 9), (200, 0)]))
+    assert (v[1], v[2], v[3]) == ("no", "no", "yes")
+
+
+def test_sustained_gentle_climb_fails_a_low_limit():
+    v = verdicts(analyze([(200, 0), (300, 4), (200, 0)]))  # 12 m up at 4%
+    assert (v[1], v[2]) == ("no", "yes")
+
+
 def test_suitability_unknown_with_gaps():
     a = analyze([(300, 0)], missing=lambda d: 99 < d < 151)
     assert set(verdicts(a).values()) == {"unknown"}

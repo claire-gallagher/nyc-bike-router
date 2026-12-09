@@ -1,20 +1,20 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-09 23:09 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
+15 trips across the five boroughs, run 2026-12-09 23:48 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb stays over the limit for 100 m or more; shorter steep pitches do not fail a route.
 
 ### Averages over trips
 | Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | On Google's route | Miles |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| new rider | this app | 15 | 33% | 21 | 7.46 | 37.1 | 56% | 20% | 0.52 | 36% | 0 | 68% | 3.08 |
-| new rider | plain routing | 15 | 33% | 24 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
-| new rider | Google | 15 | 27% | 25 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
-| default | this app | 15 | 67% | 11 | 7.41 | 36.8 | 50% | 32% | 0.50 | 36% | 0 | 55% | 3.00 |
-| default | plain routing | 15 | 67% | 10 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
-| default | Google | 15 | 47% | 11 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
-| scenic explorer | this app | 15 | 53% | 11 | 7.53 | 39.5 | 54% | 21% | 0.61 | 47% | 5 | 60% | 3.33 |
-| scenic explorer | plain routing | 15 | 67% | 10 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
-| scenic explorer | Google | 15 | 47% | 11 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
+| new rider | this app | 15 | 33% | 19 | 7.46 | 37.1 | 56% | 20% | 0.52 | 36% | 0 | 68% | 3.08 |
+| new rider | plain routing | 15 | 33% | 23 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
+| new rider | Google | 15 | 33% | 23 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
+| default | this app | 15 | 93% | 1 | 7.41 | 35.9 | 49% | 30% | 0.50 | 36% | 0 | 61% | 2.95 |
+| default | plain routing | 15 | 87% | 2 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
+| default | Google | 15 | 93% | 1 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
+| scenic explorer | this app | 15 | 93% | 1 | 7.49 | 39.7 | 54% | 20% | 0.62 | 48% | 6 | 61% | 3.34 |
+| scenic explorer | plain routing | 15 | 87% | 2 | 7.41 | 35.6 | 49% | 32% | 0.51 | 37% | 0 | 58% | 2.95 |
+| scenic explorer | Google | 15 | 93% | 1 | 7.25 | 42.9 | 46% | 28% | 0.52 | 34% | 0 | - | 3.07 |
 
 ### Per trip
 | Trip | Rider | Route from | Meets limit | Steepest % | Protected | Scenery | Miles | Detour through | Error |
@@ -22,21 +22,21 @@
 | t01 | new rider | this app | no | 10.7 | 0% | 0.35 | 1.13 |  |  |
 | t01 | new rider | plain routing | no | 10.7 | 0% | 0.35 | 1.12 |  |  |
 | t01 | new rider | Google | no | 10.6 | 0% | 0.40 | 1.17 |  |  |
-| t01 | default | this app | yes | 10.7 | 0% | 0.35 | 1.12 |  |  |
+| t01 | default | this app | yes | 10.7 | 0% | 0.35 | 1.13 |  |  |
 | t01 | default | plain routing | yes | 10.7 | 0% | 0.35 | 1.12 |  |  |
-| t01 | default | Google | no | 10.6 | 0% | 0.40 | 1.17 |  |  |
-| t01 | scenic explorer | this app | yes | 10.8 | 0% | 0.46 | 1.25 |  |  |
+| t01 | default | Google | yes | 10.6 | 0% | 0.40 | 1.17 |  |  |
+| t01 | scenic explorer | this app | yes | 10.1 | 0% | 0.57 | 1.39 | Morningside Park |  |
 | t01 | scenic explorer | plain routing | yes | 10.7 | 0% | 0.35 | 1.12 |  |  |
-| t01 | scenic explorer | Google | no | 10.6 | 0% | 0.40 | 1.17 |  |  |
+| t01 | scenic explorer | Google | yes | 10.6 | 0% | 0.40 | 1.17 |  |  |
 | t02 | new rider | this app | no | 11.1 | 73% | 0.68 | 12.9 |  |  |
 | t02 | new rider | plain routing | no | 11.1 | 66% | 0.77 | 12.1 |  |  |
 | t02 | new rider | Google | no | 11.1 | 63% | 0.76 | 12.2 |  |  |
-| t02 | default | this app | no | 11.1 | 73% | 0.68 | 12.9 |  |  |
-| t02 | default | plain routing | no | 11.1 | 66% | 0.77 | 12.1 |  |  |
-| t02 | default | Google | no | 11.1 | 63% | 0.76 | 12.2 |  |  |
-| t02 | scenic explorer | this app | no | 11.1 | 66% | 0.77 | 12.1 |  |  |
-| t02 | scenic explorer | plain routing | no | 11.1 | 66% | 0.77 | 12.1 |  |  |
-| t02 | scenic explorer | Google | no | 11.1 | 63% | 0.76 | 12.2 |  |  |
+| t02 | default | this app | yes | 11.1 | 66% | 0.77 | 12.1 |  |  |
+| t02 | default | plain routing | yes | 11.1 | 66% | 0.77 | 12.1 |  |  |
+| t02 | default | Google | yes | 11.1 | 63% | 0.76 | 12.2 |  |  |
+| t02 | scenic explorer | this app | yes | 11.1 | 66% | 0.77 | 12.1 |  |  |
+| t02 | scenic explorer | plain routing | yes | 11.1 | 66% | 0.77 | 12.1 |  |  |
+| t02 | scenic explorer | Google | yes | 11.1 | 63% | 0.76 | 12.2 |  |  |
 | t03 | new rider | this app | yes | 7.30 | 89% | 0.73 | 3.10 |  |  |
 | t03 | new rider | plain routing | yes | 7.30 | 89% | 0.73 | 3.10 |  |  |
 | t03 | new rider | Google | yes | 4.90 | 56% | 0.47 | 3.10 |  |  |
@@ -58,39 +58,39 @@
 | t05 | new rider | this app | no | 7.60 | 68% | 0.19 | 2.08 |  |  |
 | t05 | new rider | plain routing | no | 7.60 | 68% | 0.19 | 2.08 |  |  |
 | t05 | new rider | Google | no | 4.00 | 68% | 0.21 | 2.09 |  |  |
-| t05 | default | this app | no | 7.60 | 68% | 0.19 | 2.08 |  |  |
-| t05 | default | plain routing | no | 7.60 | 68% | 0.19 | 2.08 |  |  |
+| t05 | default | this app | yes | 7.60 | 68% | 0.19 | 2.08 |  |  |
+| t05 | default | plain routing | yes | 7.60 | 68% | 0.19 | 2.08 |  |  |
 | t05 | default | Google | yes | 4.00 | 68% | 0.21 | 2.09 |  |  |
-| t05 | scenic explorer | this app | no | 7.60 | 75% | 0.39 | 2.73 | Brooklyn Waterfront |  |
-| t05 | scenic explorer | plain routing | no | 7.60 | 68% | 0.19 | 2.08 |  |  |
+| t05 | scenic explorer | this app | yes | 7.60 | 75% | 0.39 | 2.73 | Brooklyn Waterfront |  |
+| t05 | scenic explorer | plain routing | yes | 7.60 | 68% | 0.19 | 2.08 |  |  |
 | t05 | scenic explorer | Google | yes | 4.00 | 68% | 0.21 | 2.09 |  |  |
 | t06 | new rider | this app | no | 7.90 | 68% | 0.35 | 2.83 |  |  |
 | t06 | new rider | plain routing | no | 7.90 | 68% | 0.35 | 2.83 |  |  |
 | t06 | new rider | Google | no | 7.60 | 68% | 0.34 | 2.83 |  |  |
 | t06 | default | this app | yes | 7.90 | 68% | 0.35 | 2.83 |  |  |
 | t06 | default | plain routing | yes | 7.90 | 68% | 0.35 | 2.83 |  |  |
-| t06 | default | Google | no | 7.60 | 68% | 0.34 | 2.83 |  |  |
+| t06 | default | Google | yes | 7.60 | 68% | 0.34 | 2.83 |  |  |
 | t06 | scenic explorer | this app | yes | 5.90 | 62% | 0.53 | 3.84 | Queensbridge Park |  |
 | t06 | scenic explorer | plain routing | yes | 7.90 | 68% | 0.35 | 2.83 |  |  |
-| t06 | scenic explorer | Google | no | 7.60 | 68% | 0.34 | 2.83 |  |  |
+| t06 | scenic explorer | Google | yes | 7.60 | 68% | 0.34 | 2.83 |  |  |
 | t07 | new rider | this app | no | 11.9 | 86% | 0.92 | 2.24 |  |  |
 | t07 | new rider | plain routing | no | 11.9 | 86% | 0.92 | 2.24 |  |  |
 | t07 | new rider | Google | no | 11.4 | 52% | 0.94 | 2.75 |  |  |
 | t07 | default | this app | no | 11.9 | 86% | 0.92 | 2.24 |  |  |
 | t07 | default | plain routing | no | 11.9 | 86% | 0.92 | 2.24 |  |  |
-| t07 | default | Google | no | 11.4 | 52% | 0.94 | 2.75 |  |  |
+| t07 | default | Google | yes | 11.4 | 52% | 0.94 | 2.75 |  |  |
 | t07 | scenic explorer | this app | no | 11.9 | 86% | 0.92 | 2.24 |  |  |
 | t07 | scenic explorer | plain routing | no | 11.9 | 86% | 0.92 | 2.24 |  |  |
-| t07 | scenic explorer | Google | no | 11.4 | 52% | 0.94 | 2.75 |  |  |
+| t07 | scenic explorer | Google | yes | 11.4 | 52% | 0.94 | 2.75 |  |  |
 | t08 | new rider | this app | no | 8.20 | 100% | 0.32 | 0.74 |  |  |
 | t08 | new rider | plain routing | no | 8.20 | 100% | 0.32 | 0.74 |  |  |
 | t08 | new rider | Google | no | 8.50 | 100% | 0.31 | 0.76 |  |  |
-| t08 | default | this app | no | 8.20 | 100% | 0.32 | 0.74 |  |  |
-| t08 | default | plain routing | no | 8.20 | 100% | 0.32 | 0.74 |  |  |
-| t08 | default | Google | no | 8.50 | 100% | 0.31 | 0.76 |  |  |
-| t08 | scenic explorer | this app | no | 8.20 | 100% | 0.32 | 0.74 |  |  |
-| t08 | scenic explorer | plain routing | no | 8.20 | 100% | 0.32 | 0.74 |  |  |
-| t08 | scenic explorer | Google | no | 8.50 | 100% | 0.31 | 0.76 |  |  |
+| t08 | default | this app | yes | 8.20 | 100% | 0.32 | 0.74 |  |  |
+| t08 | default | plain routing | yes | 8.20 | 100% | 0.32 | 0.74 |  |  |
+| t08 | default | Google | yes | 8.50 | 100% | 0.31 | 0.76 |  |  |
+| t08 | scenic explorer | this app | yes | 8.20 | 100% | 0.32 | 0.74 |  |  |
+| t08 | scenic explorer | plain routing | yes | 8.20 | 100% | 0.32 | 0.74 |  |  |
+| t08 | scenic explorer | Google | yes | 8.50 | 100% | 0.31 | 0.76 |  |  |
 | t09 | new rider | this app | yes | 3.40 | 32% | 0.27 | 1.23 |  |  |
 | t09 | new rider | plain routing | yes | 3.40 | 32% | 0.27 | 1.23 |  |  |
 | t09 | new rider | Google | yes | 2.50 | 0% | 0.60 | 0.90 |  |  |
@@ -106,7 +106,7 @@
 | t10 | default | this app | yes | 10.7 | 62% | 0.28 | 3.93 |  |  |
 | t10 | default | plain routing | yes | 10.7 | 62% | 0.28 | 3.93 |  |  |
 | t10 | default | Google | no | 10.1 | 27% | 0.37 | 4.11 |  |  |
-| t10 | scenic explorer | this app | no | 10.8 | 41% | 0.61 | 5.46 | Harlem River Park |  |
+| t10 | scenic explorer | this app | yes | 10.8 | 41% | 0.61 | 5.46 | Harlem River Park |  |
 | t10 | scenic explorer | plain routing | yes | 10.7 | 62% | 0.28 | 3.93 |  |  |
 | t10 | scenic explorer | Google | no | 10.1 | 27% | 0.37 | 4.11 |  |  |
 | t11 | new rider | this app | yes | 3.70 | 0% | 0.58 | 1.47 |  |  |
@@ -123,17 +123,17 @@
 | t12 | new rider | Google | no | 8.30 | 10% | 0.86 | 2.11 |  |  |
 | t12 | default | this app | yes | 6.40 | 4% | 0.92 | 1.77 |  |  |
 | t12 | default | plain routing | yes | 6.40 | 4% | 0.92 | 1.77 |  |  |
-| t12 | default | Google | no | 8.30 | 10% | 0.86 | 2.11 |  |  |
+| t12 | default | Google | yes | 8.30 | 10% | 0.86 | 2.11 |  |  |
 | t12 | scenic explorer | this app | yes | 6.40 | 4% | 0.92 | 1.77 |  |  |
 | t12 | scenic explorer | plain routing | yes | 6.40 | 4% | 0.92 | 1.77 |  |  |
-| t12 | scenic explorer | Google | no | 8.30 | 10% | 0.86 | 2.11 |  |  |
+| t12 | scenic explorer | Google | yes | 8.30 | 10% | 0.86 | 2.11 |  |  |
 | t13 | new rider | this app | no | 7.20 | 60% | 0.48 | 2.54 |  |  |
 | t13 | new rider | plain routing | no | 4.30 | 6% | 0.34 | 1.85 |  |  |
-| t13 | new rider | Google | no | 3.50 | 60% | 0.36 | 2.10 |  |  |
+| t13 | new rider | Google | yes | 3.50 | 60% | 0.36 | 2.10 |  |  |
 | t13 | default | this app | yes | 4.30 | 6% | 0.34 | 1.85 |  |  |
 | t13 | default | plain routing | yes | 4.30 | 6% | 0.34 | 1.85 |  |  |
 | t13 | default | Google | yes | 3.50 | 60% | 0.36 | 2.10 |  |  |
-| t13 | scenic explorer | this app | no | 7.20 | 60% | 0.48 | 2.54 |  |  |
+| t13 | scenic explorer | this app | yes | 7.20 | 60% | 0.48 | 2.54 |  |  |
 | t13 | scenic explorer | plain routing | yes | 4.30 | 6% | 0.34 | 1.85 |  |  |
 | t13 | scenic explorer | Google | yes | 3.50 | 60% | 0.36 | 2.10 |  |  |
 | t14 | new rider | this app | yes | 2.40 | 76% | 0.96 | 6.11 |  |  |
@@ -148,12 +148,12 @@
 | t15 | new rider | this app | no | 9.00 | 42% | 0.42 | 2.13 |  |  |
 | t15 | new rider | plain routing | no | 11.2 | 1% | 0.31 | 1.66 |  |  |
 | t15 | new rider | Google | no | 9.10 | 42% | 0.42 | 2.13 |  |  |
-| t15 | default | this app | no | 11.2 | 1% | 0.31 | 1.66 |  |  |
+| t15 | default | this app | yes | 11.1 | 1% | 0.25 | 1.66 |  |  |
 | t15 | default | plain routing | no | 11.2 | 1% | 0.31 | 1.66 |  |  |
-| t15 | default | Google | no | 9.10 | 42% | 0.42 | 2.13 |  |  |
-| t15 | scenic explorer | this app | no | 9.00 | 42% | 0.42 | 2.13 |  |  |
+| t15 | default | Google | yes | 9.10 | 42% | 0.42 | 2.13 |  |  |
+| t15 | scenic explorer | this app | yes | 9.00 | 42% | 0.42 | 2.13 |  |  |
 | t15 | scenic explorer | plain routing | no | 11.2 | 1% | 0.31 | 1.66 |  |  |
-| t15 | scenic explorer | Google | no | 9.10 | 42% | 0.42 | 2.13 |  |  |
+| t15 | scenic explorer | Google | yes | 9.10 | 42% | 0.42 | 2.13 |  |  |
 
 ## Part B: does each survey slider change the route the way it promises?
 One slider at a time from 1 to 5, the other two at 3, own bike. A promise holds on a trip when the route at 5 is not better than the route at 1 on that measure: hills 5 may climb more, speed 5 is not longer, scenery 5 is not less green.
@@ -161,10 +161,10 @@ One slider at a time from 1 to 5, the other two at 3, own bike. A promise holds 
 ### Summary
 | Slider | Trips where the route changed | Promise checked on | Result |
 |---|---|---|---|
-| elevation | 3 of 15 | steepest_climb_pct | 15 held, 0 broken |
-| elevation | 3 of 15 | climb_m | 15 held, 0 broken |
-| speed | 6 of 15 | miles | 14 held, 1 broken |
-| scenery | 6 of 15 | scenery_index | 15 held, 0 broken |
+| elevation | 4 of 15 | steepest_climb_pct | 15 held, 0 broken |
+| elevation | 4 of 15 | climb_m | 15 held, 0 broken |
+| speed | 5 of 15 | miles | 14 held, 1 broken |
+| scenery | 4 of 15 | scenery_index | 15 held, 0 broken |
 
 ### Strong preferences vs Google
 The same sweeps, each route compared with Google's bicycle route for the trip. On Google's route is the share of this app's route within 20 m of Google's. A route counts as different when under 80% of it is on Google's; the last column compares the two on those trips only, on the measures that slider is about.
@@ -173,14 +173,14 @@ The same sweeps, each route compared with Google's bicycle route for the trip. O
 | Slider | Value | On Google's route (mean) | Trips mostly different | On those trips: this app vs Google |
 |---|---|---|---|---|
 | elevation | 1 | 58% | 8 of 15 | climb_m 43.3 vs 52.7; steepest_climb_pct 7.95 vs 7.15; protected_share 44% vs 38% |
-| elevation | 3 | 55% | 9 of 15 | climb_m 42.1 vs 50.9; steepest_climb_pct 8.26 vs 7.53; protected_share 39% vs 33% |
+| elevation | 3 | 61% | 8 of 15 | climb_m 41.5 vs 52.7; steepest_climb_pct 7.94 vs 7.15; protected_share 43% vs 38% |
 | elevation | 5 | 51% | 10 of 15 | climb_m 46.8 vs 49.5; steepest_climb_pct 8.58 vs 7.61; protected_share 36% vs 31% |
-| speed | 1 | 65% | 8 of 15 | miles 3.57 vs 3.50; minutes 24.4 vs 24.2; protected_share 50% vs 32% |
-| speed | 3 | 55% | 9 of 15 | miles 3.28 vs 3.35; minutes 22.4 vs 23.4; protected_share 39% vs 33% |
-| speed | 5 | 59% | 10 of 15 | miles 3.48 vs 3.63; minutes 23.7 vs 24.7; protected_share 42% vs 37% |
-| scenery | 1 | 55% | 9 of 15 | scenery_index 0.50 vs 0.54; park_share 29% vs 29%; protected_share 39% vs 33% |
-| scenery | 3 | 55% | 9 of 15 | scenery_index 0.50 vs 0.54; park_share 29% vs 29%; protected_share 39% vs 33% |
-| scenery | 5 | 58% | 10 of 15 | scenery_index 0.62 vs 0.57; park_share 41% vs 34%; protected_share 40% vs 37% |
+| speed | 1 | 71% | 7 of 15 | miles 3.80 vs 3.83; minutes 25.7 vs 25.9; protected_share 57% vs 37% |
+| speed | 3 | 61% | 8 of 15 | miles 3.45 vs 3.62; minutes 23.5 vs 24.8; protected_share 43% vs 38% |
+| speed | 5 | 59% | 10 of 15 | miles 3.48 vs 3.63; minutes 23.8 vs 24.7; protected_share 42% vs 37% |
+| scenery | 1 | 61% | 8 of 15 | scenery_index 0.52 vs 0.56; park_share 30% vs 31%; protected_share 43% vs 38% |
+| scenery | 3 | 61% | 8 of 15 | scenery_index 0.52 vs 0.56; park_share 30% vs 31%; protected_share 43% vs 38% |
+| scenery | 5 | 60% | 10 of 15 | scenery_index 0.61 vs 0.57; park_share 40% vs 34%; protected_share 40% vs 37% |
 
 ### Most different trips at each extreme
 | Slider | Value | Trip | On Google's route | This app's route | This app vs Google |
@@ -201,48 +201,48 @@ The same sweeps, each route compared with Google's bicycle route for the trip. O
 | scenery | 1 | t13 | 5% | Park Avenue/Park Avenue South | scenery_index 0.34 vs 0.36; park_share 18% vs 9%; protected_share 6% vs 60% |
 | scenery | 1 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | scenery_index 0.28 vs 0.37; park_share 13% vs 14%; protected_share 62% vs 27% |
 | scenery | 5 | t13 | 5% | Park Avenue/Park Avenue South | scenery_index 0.34 vs 0.36; park_share 18% vs 9%; protected_share 6% vs 60% |
-| scenery | 5 | t15 | 6% | West 242nd Street/Broadway/Manhattan College Parkway/Delafie | scenery_index 0.45 vs 0.42; park_share 35% vs 28%; protected_share 1% vs 42% |
 | scenery | 5 | t10 | 11% | Macombs Dam Bridge/East 165th Street/Park Avenue/East 188th  | scenery_index 0.28 vs 0.37; park_share 13% vs 14%; protected_share 62% vs 27% |
+| scenery | 5 | t15 | 13% | West 242nd Street/Broadway/Manhattan College Parkway/Waldo A | scenery_index 0.25 vs 0.42; park_share 18% vs 28%; protected_share 1% vs 42% |
 
 ### elevation slider: averages at each value
 | Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | overlap_google | meets_limit |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 27% | 58% | 33% |
-| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 27% | 58% | 53% |
-| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% | 67% |
-| 4 | 7.40 | 37.0 | 2.98 | 20.5 | 50% | 0.50 | 27% | 56% | 80% |
+| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% | 73% |
+| 3 | 7.41 | 35.9 | 2.95 | 20.1 | 49% | 0.50 | 27% | 61% | 93% |
+| 4 | 7.40 | 35.7 | 2.93 | 20.1 | 49% | 0.50 | 27% | 59% | 100% |
 | 5 | 7.75 | 41.1 | 3.01 | 20.7 | 50% | 0.46 | 26% | 51% | 100% |
 
 ### speed slider: averages at each value
 | Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | overlap_google |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 7.41 | 36.7 | 3.08 | 21.1 | 56% | 0.50 | 28% | 65% |
-| 2 | 7.46 | 37.1 | 3.08 | 21.1 | 56% | 0.52 | 28% | 65% |
-| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
-| 4 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
-| 5 | 7.41 | 35.6 | 2.94 | 20.1 | 49% | 0.52 | 29% | 59% |
+| 1 | 7.41 | 35.5 | 3.02 | 20.6 | 55% | 0.50 | 27% | 71% |
+| 2 | 7.46 | 35.8 | 3.02 | 20.6 | 55% | 0.52 | 27% | 71% |
+| 3 | 7.41 | 35.9 | 2.95 | 20.1 | 49% | 0.50 | 27% | 61% |
+| 4 | 7.41 | 35.9 | 2.94 | 20.2 | 49% | 0.50 | 27% | 58% |
+| 5 | 7.40 | 35.9 | 2.94 | 20.1 | 49% | 0.51 | 28% | 59% |
 
 ### scenery slider: averages at each value
 | Value | steepest_climb_pct | climb_m | miles | minutes | protected_share | scenery_index | park_share | overlap_google |
 |---|---|---|---|---|---|---|---|---|
-| 1 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
-| 2 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
-| 3 | 7.41 | 36.8 | 3.00 | 20.5 | 50% | 0.50 | 28% | 55% |
-| 4 | 7.43 | 37.9 | 3.06 | 20.9 | 50% | 0.52 | 30% | 52% |
-| 5 | 7.63 | 37.0 | 3.02 | 20.6 | 48% | 0.55 | 32% | 58% |
+| 1 | 7.41 | 35.9 | 2.95 | 20.1 | 49% | 0.50 | 27% | 61% |
+| 2 | 7.41 | 35.9 | 2.95 | 20.1 | 49% | 0.50 | 27% | 61% |
+| 3 | 7.41 | 35.9 | 2.95 | 20.1 | 49% | 0.50 | 27% | 61% |
+| 4 | 7.37 | 36.7 | 3.00 | 20.5 | 50% | 0.52 | 29% | 57% |
+| 5 | 7.56 | 37.1 | 3.01 | 20.6 | 48% | 0.55 | 31% | 60% |
 
 ## Part C: planner and critic agents
-6 tasks: five trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini, plus grader task 1 (notes, a coffee stop, Citi Bike). Accepted 6 of 6; sent back at least once on 3; mean 1.50 rounds and 43.8 s (max 92 s); final route meets the limit on 3, with unavoidable climbs disclosed on 3.
+6 tasks: five trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini, plus grader task 1 (notes, a coffee stop, Citi Bike). Accepted 5 of 6; sent back at least once on 3; mean 1.50 rounds and 41.2 s (max 66 s); final route meets the limit on 3, with unavoidable climbs disclosed on 3.
 
 ### Per trip
 | trip | seconds | rounds | sent_back | accepted | must_fix_first_round | reply_issues_last_round | unavoidable_disclosed | final_route_meets_limit | tool_calls | error |
 |---|---|---|---|---|---|---|---|---|---|---|
-| t01 | 74 | 2 | yes | yes | 2 | 0 | yes | no | 5 | - |
-| t02 | 92 | 2 | yes | yes | 8 | 0 | yes | no | 2 | - |
-| t03 | 21 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
-| t04 | 28 | 2 | yes | yes | 1 | 0 | yes | no | 1 | - |
-| t10 | 23 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
-| task 1 | 25 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
+| t01 | 56 | 2 | yes | yes | 2 | 0 | yes | no | 5 | - |
+| t02 | 66 | 2 | yes | yes | 5 | 0 | yes | no | 4 | - |
+| t03 | 22 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
+| t04 | 54 | 2 | yes | no | 1 | 1 | yes | no | 5 | - |
+| t10 | 21 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
+| task 1 | 28 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
 
 ### Tokens per task
 Model tokens per task (one rider message, planner and critic rounds included; task 1 also reads the survey notes), counted from the Agents SDK's usage on each run. Thinking tokens are part of output (Google bills them as output). Cached input is part of input. A round cut off by the time budget isn't counted, so these are lower bounds when that happens. Cost = input x input price + output x output price, at the model's Vertex AI rates.
@@ -250,21 +250,21 @@ Model tokens per task (one rider message, planner and critic rounds included; ta
 ### Tokens
 |  | calls | input | cached_input | output | thinking |
 |---|---|---|---|---|---|
-| mean per task | 5.17 | 15592 | 549.8 | 2580 | 1961.5 |
-| max per task | 9 | 33018 | 3299 | 3835 | 2940 |
-| Critic (mean) | 1.50 | 3760.8 | 0 | 749 | 661.5 |
-| Planner (mean) | 3.50 | 11683.3 | 549.8 | 1709.7 | 1199.7 |
-| Profile reader (mean) | 0.17 | 147.8 | 0 | 121.3 | 100.3 |
+| mean per task | 6.33 | 21577.7 | 1068.8 | 2669 | 1920.3 |
+| max per task | 9 | 36765 | 6413 | 4631 | 3509 |
+| Critic (mean) | 1.50 | 3879.3 | 0 | 618.5 | 548 |
+| Planner (mean) | 4.67 | 17550.5 | 1068.8 | 1959.5 | 1302.2 |
+| Profile reader (mean) | 0.17 | 147.8 | 0 | 91 | 70.2 |
 
 ### Tokens by trip
 | Trip | Rounds | Model calls | Input | Output | Thinking |
 |---|---|---|---|---|---|
-| t01 | 2 | 9 | 33018 | 3835 | 2940 |
-| t02 | 2 | 6 | 22278 | 3827 | 2798 |
-| t03 | 1 | 3 | 7449 | 1816 | 1477 |
-| t04 | 2 | 5 | 11136 | 1387 | 905 |
-| t10 | 1 | 3 | 8046 | 2037 | 1693 |
-| task 1 | 1 | 5 | 11625 | 2578 | 1956 |
+| t01 | 2 | 9 | 33996 | 4087 | 3023 |
+| t02 | 2 | 8 | 36765 | 4631 | 3509 |
+| t03 | 1 | 3 | 7211 | 1344 | 1037 |
+| t04 | 2 | 9 | 27855 | 2479 | 1538 |
+| t10 | 1 | 4 | 12163 | 1178 | 751 |
+| task 1 | 1 | 5 | 11476 | 2295 | 1664 |
 
 ## Part D: bridge elevation, 10 m model vs LiDAR
 Every trip whose route (default survey, own bike) crosses a bridge, scored three ways: the 10 m bare-earth model alone (it follows the water or ground under a bridge), a straight ramp across each bridge (what a city without LiDAR gets), and LiDAR deck heights (what the app uses). The route is the same in all three, so differences come from the bridges alone. LiDAR is used for bridge decks only, so hills on streets can't be compared this way. Possible artifacts are climbs the app flags as likely elevation errors rather than real hills.
@@ -272,16 +272,16 @@ Every trip whose route (default survey, own bike) crosses a bridge, scored three
 ### Averages over trips with a bridge
 | Elevation source | Trips | Steepest climb % | Climbing m | Possible artifacts | Meets 7% limit |
 |---|---|---|---|---|---|
-| 10 m model only | 10 | 8.37 | 39.8 | 21 | 7 of 10 |
-| straight ramp on bridges | 10 | 6.92 | 33.9 | 16 | 7 of 10 |
-| LiDAR bridge decks | 10 | 7.88 | 43.8 | 19 | 6 of 10 |
+| 10 m model only | 10 | 8.37 | 39.9 | 23 | 10 of 10 |
+| straight ramp on bridges | 10 | 6.91 | 32.8 | 17 | 9 of 10 |
+| LiDAR bridge decks | 10 | 7.87 | 42.3 | 20 | 9 of 10 |
 
 ### Per trip
 | Trip | Bridges | LiDAR coverage | Elevation source | Steepest % | Climbing m | Possible artifacts |
 |---|---|---|---|---|---|---|
-| t02 | Manhattan Bridge, West 46 St Pedestrian Overpass | 43% | 10 m model only | 11.1 | 118.9 | 2 |
-| t02 | Manhattan Bridge, West 46 St Pedestrian Overpass | 43% | straight ramp on bridges | 11.1 | 105.4 | 1 |
-| t02 | Manhattan Bridge, West 46 St Pedestrian Overpass | 43% | LiDAR bridge decks | 11.1 | 136.7 | 2 |
+| t02 | Brooklyn Bridge Pedestrian Path, West 46 St Pedest | 38% | 10 m model only | 11.1 | 116.3 | 2 |
+| t02 | Brooklyn Bridge Pedestrian Path, West 46 St Pedest | 38% | straight ramp on bridges | 11.1 | 90.7 | 0 |
+| t02 | Brooklyn Bridge Pedestrian Path, West 46 St Pedest | 38% | LiDAR bridge decks | 11.1 | 118.0 | 1 |
 | t03 | West 46 St Pedestrian Overpass, West 55 Street | 6% | 10 m model only | 8.40 | 9.60 | 0 |
 | t03 | West 46 St Pedestrian Overpass, West 55 Street | 6% | straight ramp on bridges | 7.30 | 9.20 | 0 |
 | t03 | West 46 St Pedestrian Overpass, West 55 Street | 6% | LiDAR bridge decks | 7.30 | 12.2 | 1 |
@@ -306,9 +306,9 @@ Every trip whose route (default survey, own bike) crosses a bridge, scored three
 | t14 | East 8-Sherman St Ped Overpass, Ocean Parkway | 0% | 10 m model only | 2.40 | 15.1 | 1 |
 | t14 | East 8-Sherman St Ped Overpass, Ocean Parkway | 0% | straight ramp on bridges | 2.40 | 14.4 | 1 |
 | t14 | East 8-Sherman St Ped Overpass, Ocean Parkway | 0% | LiDAR bridge decks | 2.40 | 14.4 | 1 |
-| t15 | West 252 Street | 0% | 10 m model only | 11.3 | 74.6 | 1 |
-| t15 | West 252 Street | 0% | straight ramp on bridges | 11.2 | 74.1 | 1 |
-| t15 | West 252 Street | 0% | LiDAR bridge decks | 11.2 | 74.1 | 1 |
+| t15 | West 252 Street | 0% | 10 m model only | 11.3 | 78.5 | 3 |
+| t15 | West 252 Street | 0% | straight ramp on bridges | 11.1 | 78.3 | 3 |
+| t15 | West 252 Street | 0% | LiDAR bridge decks | 11.1 | 78.3 | 3 |
 
 ## Part E: lane data, NYC DOT vs OpenStreetMap
 Every route from part A for the default rider (this app, plain routing, Google; 217.5 km in all), with its lane at each point read from NYC DOT's bike map and from OpenStreetMap's cycleway tags (scripts/prep_osm_lanes.py), matched by the same direction-aware code. OSM is what another city would have. The two agree on the lane type for 91% of the distance. Protected: DOT 58%, OSM 64%. No lane: DOT 21%, OSM 18%.
@@ -372,56 +372,43 @@ Every route from part A for the default rider (this app, plain routing, Google; 
 | t15 | Google | 3.43 | 97% | 42% | 42% | 18% | 18% |
 
 ## Part F: street elevation, USGS 10 m vs 1 m LiDAR
-This app's route (default survey) and Google's for every trip (30 routes, 146.4 km), graded with the USGS 10 m model the app uses and with the 2017 NYC LiDAR bare-earth DEM averaged to 1 m (streamed from NOAA's copy along each route; the survey Project 1 used). Bridges get the same LiDAR deck heights in both, so differences come from streets. A climb counts when it is over the limit and too long to walk. Missed: LiDAR finds it and 10 m has nothing within 50 m. Invented: the reverse. Mean elevation difference 0.59 m.
+This app's route (default survey) and Google's for every trip (30 routes, 145.1 km), graded with the USGS 10 m model the app uses and with the 2017 NYC LiDAR bare-earth DEM averaged to 1 m (streamed from NOAA's copy along each route; the survey Project 1 used). Bridges get the same LiDAR deck heights in both, so differences come from streets. A climb counts when it is over the limit sustained over 100 m (the rule that fails a route). Missed: LiDAR finds it and 10 m has nothing within 50 m. Invented: the reverse. Mean elevation difference 0.57 m.
 
 ### Averages per route
 | Elevation | Steepest climb % | Climbing m |
 |---|---|---|
-| USGS 10 m | 7.33 | 39.9 |
-| LiDAR 1 m | 6.50 | 41.0 |
+| USGS 10 m | 7.33 | 39.4 |
+| LiDAR 1 m | 6.48 | 40.3 |
 
-### Climbs too long to walk, at each survey limit
+### Climbs sustained over the limit, at each survey limit
 | Limit | Found by LiDAR | Found by 10 m | Missed by 10 m | Invented by 10 m | Routes where pass/fail differs |
 |---|---|---|---|---|---|
-| 3% | 48 | 50 | 12 | 12 | 5 |
-| 5% | 28 | 36 | 12 | 18 | 9 |
-| 7% | 16 | 22 | 8 | 14 | 9 |
+| 3% | 41 | 45 | 9 | 12 | 5 |
+| 5% | 12 | 12 | 2 | 3 | 2 |
+| 7% | 6 | 2 | 5 | 1 | 4 |
 
 ### Climbs 10 m missed
 | Trip | Route from | Limit % | Climb (LiDAR grade, where) |
 |---|---|---|---|
-| t01 | this app | 7 | La Salle Street (8.4%, mile 0.73) |
-| t02 | this app | 3 | Clermont Avenue (2.6%, mile 11.61) |
-| t02 | this app | 5 | Clermont Avenue (4.0%, mile 10.97) |
-| t02 | Google | 3 | Riverside Dr (3.9%, mile 0.70) |
-| t02 | Google | 5 | Empire State Trl/Hudson River Greenway (6.2%, mile 2.39) |
-| t02 | Google | 7 | Empire State Trl/Hudson River Greenway (3.5%, mile 2.41) |
 | t07 | Google | 3 | Beak St (8.2%, mile 2.16); Beak St (8.3%, mile 2.58) |
-| t07 | Google | 5 | Beak St (8.2%, mile 2.16); Beak St (8.3%, mile 2.59) |
-| t07 | Google | 7 | Beak St (8.2%, mile 2.17); Beak St (8.3%, mile 2.60) |
-| t08 | Google | 3 | 9th St (3.0%, mile 0.63) |
+| t07 | Google | 7 | Seaman Ave (8.3%, mile 1.98) |
 | t09 | Google | 3 | S Portland Ave (6.5%, mile 0.02) |
 | t09 | Google | 5 | S Portland Ave (6.5%, mile 0.03) |
 | t09 | Google | 7 | S Portland Ave (6.5%, mile 0.03) |
-| t10 | this app | 3 | Park Avenue (3.9%, mile 1.88); East 188th Street (5.1%, mile 3.53) |
-| t10 | this app | 5 | East 188th Street (5.1%, mile 3.53) |
-| t10 | Google | 5 | E 188th St (5.1%, mile 3.38) |
+| t10 | this app | 3 | East 188th Street (5.1%, mile 3.53) |
 | t10 | Google | 7 | E 167th St (7.9%, mile 0.69) |
-| t11 | Google | 3 | College Point Blvd (2.8%, mile 0.39) |
-| t12 | this app | 5 | Richmond Terrace (4.0%, mile 1.65) |
-| t13 | this app | 5 | Park Avenue South (6.1%, mile 0.58) |
-| t13 | this app | 7 | Park Avenue South (5.2%, mile 0.61) |
-| t15 | this app | 3 | Henry Hudson Parkway East (4.7%, mile 1.32) |
+| t13 | Google | 3 | E 42nd St (3.5%, mile 0.33) |
+| t15 | this app | 3 | West 250th Street (10.0%, mile 0.99); Henry Hudson Parkway East (4.7%, mile 1.32) |
+| t15 | this app | 5 | West 250th Street (10.0%, mile 1.00) |
+| t15 | this app | 7 | Waldo Avenue (7.3%, mile 0.57); West 250th Street (10.0%, mile 1.00) |
 | t15 | Google | 3 | Arlington Ave (5.7%, mile 1.83); Arlington Ave (6.1%, mile 1.97) |
-| t15 | Google | 5 | W 254th St (6.2%, mile 1.76); Arlington Ave (5.7%, mile 1.84); Arlington Ave (6.1%, mile 1.99) |
-| t15 | Google | 7 | W 254th St (6.2%, mile 1.77) |
 
 ### Per route
 | Trip | Route from | km | Mean diff m | Max diff m | Steepest 10 m | Steepest LiDAR | Climbing 10 m | Climbing LiDAR | Error |
 |---|---|---|---|---|---|---|---|---|---|
-| t01 | this app | 1.81 | 1.46 | 5.20 | 10.7 | 8.80 | 33.2 | 32.4 |  |
+| t01 | this app | 1.82 | 1.00 | 2.20 | 10.7 | 6.40 | 33.5 | 32.9 |  |
 | t01 | Google | 1.88 | 0.92 | 1.80 | 10.6 | 6.60 | 36.2 | 37.6 |  |
-| t02 | this app | 20.8 | 0.36 | 4.40 | 11.1 | 10.5 | 136.7 | 145.4 |  |
+| t02 | this app | 19.4 | 0.25 | 2.70 | 11.1 | 10.5 | 118.0 | 121.3 |  |
 | t02 | Google | 19.6 | 0.24 | 2.90 | 11.1 | 9.90 | 126.7 | 130.4 |  |
 | t03 | this app | 4.98 | 0.21 | 3.40 | 7.30 | 0.00 | 12.2 | 10.5 |  |
 | t03 | Google | 4.99 | 0.39 | 2.10 | 4.90 | 4.90 | 11.7 | 8.70 |  |
@@ -447,5 +434,5 @@ This app's route (default survey) and Google's for every trip (30 routes, 146.4 
 | t13 | Google | 3.39 | 0.58 | 6.10 | 3.50 | 3.70 | 14.5 | 25.2 |  |
 | t14 | this app | 9.83 | 0.43 | 7.20 | 2.40 | 11.9 | 14.4 | 17.8 |  |
 | t14 | Google | 9.88 | 0.47 | 7.00 | 8.30 | 4.00 | 13.8 | 17.8 |  |
-| t15 | this app | 2.66 | 0.84 | 3.90 | 11.2 | 8.40 | 74.1 | 74.6 |  |
+| t15 | this app | 2.67 | 0.92 | 3.90 | 11.1 | 10.2 | 78.3 | 77.5 |  |
 | t15 | Google | 3.43 | 0.70 | 2.50 | 9.10 | 8.20 | 66.0 | 64.8 |  |

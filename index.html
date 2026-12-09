@@ -1176,7 +1176,7 @@
                     item.lastChild.textContent =
                         "Uphill " + s.max_grade_pct + "% · " + s.length_m + " m · climbs " + s.elevation_change_m + " m" +
                         " · " + s.street + " (mile " + s.at_mile + ")" +
-                        (s.walkable_climb ? " · short enough to walk" : "") +
+                        (s.walkable_climb ? " · short pitch: push through or walk" : "") +
                         (s.bike_facility === "none" ? " · no bike lane" : "");
                     item.addEventListener("click", () =>
                         map.fitBounds(L.latLngBounds([s.start, s.end]).pad(1.5), { maxZoom: 18 }),

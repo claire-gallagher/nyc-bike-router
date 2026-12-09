@@ -5,7 +5,7 @@ Generator/critic loop (plan_with_review), at most MAX_ROUNDS planner runs per ri
   1. The planner plans with its tools and answers with a PlannerAnswer: the route_id it recommends
      and its reply to the rider (structured output).
   2. check_route() runs the deterministic checks in code on that route's server-side record
-     (tools.ROUTES) against the rider's profile: climbs over the limit that are too long to walk,
+     (tools.ROUTES) against the rider's profile: climbs sustained over the limit for ~100 m,
      a missing Citi Bike end dock, requested stops with no waypoint. These are facts, not opinions.
   3. The critic model reads the route facts and the draft reply and returns a CriticVerdict
      (structured output): what the reply gets wrong or leaves out, and a concrete suggestion.
@@ -101,12 +101,12 @@ def check_route(route_id: str | None, profile: rider_profile.RiderProfile | None
         between = " and ".join(n for n in (s.prev_street, s.next_street) if n)
         where = f"{s.street}" + (f" between {between}" if between else "") + f" (mile {tools._miles(s.start_m)})"
         issues.append(Issue(kind="grade", severity="must_fix", where=where,
-                            detail=f"{s.max_grade_pct}% climb over {round(s.length_m)} m: too long to walk, "
-                                   f"over the {limit:g}% limit"))
+                            detail=f"{round(s.length_m)} m climb, {s.max_grade_pct}% at its steepest and "
+                                   f"{s.ride_grade_pct}% sustained over 100 m: over the {limit:g}% limit"))
     if short:  # one line for the rider, not one per block
         steepest = max(short, key=lambda s: s.max_grade_pct)
         issues.append(Issue(kind="grade", severity="mention", where="short climbs",
-                            detail=f"{len(short)} short climb(s) over the limit, all short enough to walk; the "
+                            detail=f"{len(short)} short steep pitch(es) over the limit, none sustained for 100 m; the "
                                    f"steepest is {steepest.max_grade_pct}% on {steepest.street}."))
 
     shares = bike_lanes.shares(tiers, a.dist_m)
@@ -186,7 +186,7 @@ Find real problems with the draft reply only, as reply_issues of kind "reply" an
 - A number that is wrong, not just rounded: ignore differences under 0.5 percentage points, 0.1
   mile, 2 minutes, or a few meters.
 - A must_fix or mention issue from code, a bridge whose grade is estimated, or (on Citi Bike) the
-  end dock and a backup, that the reply leaves out. Short walkable climbs may be summed up in one line.
+  end dock and a backup, that the reply leaves out. Short steep pitches may be summed up in one line.
 - A bike lane, place, grade, or dock stated as fact that neither the facts nor the rider support.
 - Something the rider asked for that the reply ignores. If the profile says the rider wants a green
   ride, the reply must say what scenery the route has (from facts.scenery).
@@ -285,7 +285,7 @@ def with_open_issues(reply: str, verdict: CriticVerdict) -> str:
     climbs = [i for i in left if i.kind == "grade"]
     notes = [f"- {i.where}: {i.detail}" for i in left if i.kind != "grade"]
     if climbs:
-        notes.insert(0, f"- {len(climbs)} climb(s) over your limit are too long to walk, and no flatter route "
+        notes.insert(0, f"- {len(climbs)} climb(s) stay over your limit for more than 100 m, and no flatter route "
                         "was found. Walk your bike or take it slow there.")
     return (f"{reply}\n\n**Route reviewer:** this is the best route found, but it still has problems:\n"
             + "\n".join(notes))

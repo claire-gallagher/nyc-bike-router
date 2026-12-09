@@ -432,7 +432,7 @@ def route_geojson(route_id: str) -> dict | None:
     features, run = [], None
     for i in range(len(a.points) - 1):
         g, s = a.short_pct[i], stretch_at(a.dist_m[i])
-        if s:
+        if s and (s.possible_artifact or s.fails):  # short pitches stay on the color ramp
             cls = "artifact" if s.possible_artifact else "over_up"
         else:
             cls = "nodata" if g is None else "moderate" if g >= 2 else "flat"  # descents count as flat

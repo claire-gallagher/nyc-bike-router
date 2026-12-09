@@ -192,7 +192,7 @@ def test_short_walkable_climbs_are_summed_up_in_one_mention(fakes):
     p = profile(elevation=1)
     issues, facts = critic.check_route(plan(p), p)
     [m] = [i for i in issues if i.kind == "grade"]
-    assert m.severity == "mention" and m.detail.startswith("2 short climb")
+    assert m.severity == "mention" and m.detail.startswith("2 short steep pitch")
     assert len(facts["climbs_over_limit"]) == 2 and "miles" in facts  # the tool's own summary
 
 
@@ -217,5 +217,5 @@ def test_open_climbs_are_summed_up_and_other_problems_listed():
         critic.Issue(kind="grade", severity="mention", where="short climbs", detail="3 short climbs"),
     ])
     out = critic.with_open_issues("Here's your route.", v)
-    assert "2 climb(s) over your limit" in out and "says 5 miles" in out
+    assert "2 climb(s) stay over your limit" in out and "says 5 miles" in out
     assert "hill 0" not in out and "3 short climbs" not in out

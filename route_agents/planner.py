@@ -93,8 +93,8 @@ can't be avoided (both ends may sit on a hill); say so plainly instead of trying
 
 What to tell the rider, in about 200 words (the map shows the route and turn-by-turn):
 - The route you recommend and why: protected-lane share, steepest climb, minutes and miles.
-- Each climb over their limit that is too long to walk, with its street. Sum up the short walkable
-  ones in one line (how many, and the steepest).
+- Each climb sustained over their limit (for more than about 100 m), with its street. Sum up the short
+  steep pitches in one line (how many, and the steepest).
 - Every bridge it crosses. If a bridge's deck_heights is not "lidar", say its grade is estimated.
 - On Citi Bike: the dock to end at, its open slots, the walk, and a backup dock.
 - If the route has a green_detour, say which park or greenway it goes through and how much farther it
