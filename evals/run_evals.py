@@ -310,6 +310,69 @@ def part_d(trips: list[dict], lanes) -> dict:
     return {"rows": rows, "summary": summary}
 
 
+# --- E: lane data, NYC DOT vs OpenStreetMap ---
+
+def _lane_compare(points, dist, dot, osm) -> dict:
+    """Length by (DOT tier, OSM tier) along one route, both matched by the same code."""
+    a, b = dot.match(points), osm.match(points)
+    out: dict = {}
+    for i in range(len(points) - 1):
+        key = f"{a[i]}|{b[i]}"
+        out[key] = out.get(key, 0.0) + dist[i + 1] - dist[i]
+    return out
+
+
+def part_e(trips: list[dict], lanes) -> dict:
+    """Every route from part A's systems for the default rider (this app, plain routing, Google), with
+    its lane tier at each point read from DOT's map and from OSM's, matched the same way."""
+    import osm_lanes
+
+    osm = osm_lanes.load()
+    if osm is None or lanes is None:
+        return {"error": "needs data/bike_lanes_nyc.geojson and data/osm_lanes_nyc.geojson (scripts/prep_osm_lanes.py)"}
+    answers = RIDERS["default"]
+    limit = survey_profile(answers).max_uphill_pct
+    totals: dict = {}
+    rows = []
+    for trip in trips:
+        for system in ("this app", "plain routing", "Google"):
+            if system == "this app":
+                token = tools.PROFILE.set(survey_profile(answers))
+                try:
+                    out = json.loads(tools.plan_bike_route(_where(trip["origin"]), _where(trip["destination"])))
+                finally:
+                    tools.PROFILE.reset(token)
+                if "error" in out:
+                    continue
+                a = tools.ROUTES[out["routes"][0]["route_id"]]["analysis"]
+            else:
+                try:
+                    r = plain(trip["origin"], trip["destination"]) if system == "plain routing" else \
+                        google(trip["id"], trip["origin"], trip["destination"])
+                except BaselineUnavailable:
+                    continue
+                a = grade.analyze_route(r["steps"], lambda pts: [0.0] * len(pts))
+            pairs = _lane_compare(a.points, a.dist_m, lanes, osm)
+            total = sum(pairs.values()) or 1
+            same = sum(m for k, m in pairs.items() if k.split("|")[0] == k.split("|")[1])
+            share = lambda side, tier: sum(m for k, m in pairs.items() if k.split("|")[side] == tier) / total  # noqa: E731
+            rows.append({"trip": trip["id"], "system": system, "km": round(total / 1000, 2),
+                         "agree": round(same / total, 3),
+                         "protected_dot": round(share(0, "protected"), 3), "protected_osm": round(share(1, "protected"), 3),
+                         "no_lane_dot": round(share(0, "none"), 3), "no_lane_osm": round(share(1, "none"), 3)})
+            for k, m in pairs.items():
+                totals[k] = totals.get(k, 0.0) + m
+    grand = sum(totals.values()) or 1
+    tiers = ["protected", "painted", "shared", "unpaved", "none"]
+    matrix = {d: {o: round(totals.get(f"{d}|{o}", 0.0) / grand, 4) for o in tiers} for d in tiers}
+    return {"rows": rows, "matrix": matrix, "km": round(grand / 1000, 1),
+            "agree": round(sum(matrix[t][t] for t in tiers), 3),
+            "protected_dot": round(sum(matrix["protected"].values()), 3),
+            "protected_osm": round(sum(matrix[d]["protected"] for d in tiers), 3),
+            "no_lane_dot": round(sum(matrix["none"].values()), 3),
+            "no_lane_osm": round(sum(matrix[d]["none"] for d in tiers), 3)}
+
+
 # --- C: agents ---
 
 async def _agent_trip(trip: dict, answers: dict) -> dict:
@@ -502,6 +565,24 @@ def report(results: dict) -> tuple[str, str]:
                 for r in results["D"]["rows"]]
         add("Per trip", table=(["Trip", "Bridges", "LiDAR coverage", "Elevation source", "Steepest %",
                                 "Climbing m", "Possible artifacts"], rows))
+    if "E" in results and "error" not in results["E"]:
+        e = results["E"]
+        add("Part E: lane data, NYC DOT vs OpenStreetMap",
+            f"Every route from part A for the default rider (this app, plain routing, Google; {e['km']} km in all), "
+            "with its lane at each point read from NYC DOT's bike map and from OpenStreetMap's cycleway tags "
+            "(scripts/prep_osm_lanes.py), matched by the same direction-aware code. OSM is what another city would "
+            f"have. The two agree on the lane type for {_fmt(e['agree'], True)} of the distance. Protected: DOT "
+            f"{_fmt(e['protected_dot'], True)}, OSM {_fmt(e['protected_osm'], True)}. No lane: DOT "
+            f"{_fmt(e['no_lane_dot'], True)}, OSM {_fmt(e['no_lane_osm'], True)}.")
+        tiers = ["protected", "painted", "shared", "unpaved", "none"]
+        rows = [[f"DOT: {d}"] + [_fmt(e["matrix"][d][o], True) for o in tiers] for d in tiers]
+        add("Share of all distance, by DOT's lane type (rows) and OSM's (columns)",
+            table=(["", *[f"OSM: {o}" for o in tiers]], rows))
+        rows = [[r["trip"], r["system"], _fmt(r["km"]), _fmt(r["agree"], True), _fmt(r["protected_dot"], True),
+                 _fmt(r["protected_osm"], True), _fmt(r["no_lane_dot"], True), _fmt(r["no_lane_osm"], True)]
+                for r in e["rows"]]
+        add("Per route", table=(["Trip", "Route from", "km", "Same lane type", "Protected (DOT)", "Protected (OSM)",
+                                 "No lane (DOT)", "No lane (OSM)"], rows))
     title = "NYC Bike Router: eval results"
     md_text = f"# {title}\n" + "".join(md)
     html_text = (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title><style>"
@@ -514,7 +595,7 @@ def report(results: dict) -> tuple[str, str]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--parts", default="A,B,C,D")
+    ap.add_argument("--parts", default="A,B,C,D,E")
     ap.add_argument("--trips", default="")
     args = ap.parse_args()
     parts = {p.strip().upper() for p in args.parts.split(",")}
@@ -525,7 +606,8 @@ def main():
     results = json.loads(path.read_text()) if path.exists() else {}  # keep parts not rerun
     results["meta"] = {"trips": len(trips), "run_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
     for part, fn in (("A", lambda: part_a(trips, lanes)), ("B", lambda: part_b(trips, lanes)),
-                     ("C", lambda: part_c(trips)), ("D", lambda: part_d(trips, lanes))):
+                     ("C", lambda: part_c(trips)), ("D", lambda: part_d(trips, lanes)),
+                     ("E", lambda: part_e(trips, lanes))):
         if part in parts:
             start = time.monotonic()
             print(f"Part {part}...", flush=True)

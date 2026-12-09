@@ -5,7 +5,7 @@ DOT segment has a facility type for each direction of travel, so a one-way prote
 when the route goes the lane's way.
 
 Carried over from Project 1 (rollerblade-router). Points with no DOT match fall back to OpenStreetMap
-cycleway tags (osm_lanes.py, stub), and every route reports which source its lane data came from.
+cycleway tags (osm_lanes.py; built and measured in evals part E, not yet used for routes), and every route reports which source its lane data came from.
 """
 
 import json

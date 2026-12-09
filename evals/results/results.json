@@ -1,7 +1,7 @@
 {
  "meta": {
   "trips": 15,
-  "run_at": "2026-12-09 21:57 UTC"
+  "run_at": "2026-12-09 22:03 UTC"
  },
  "A": {
   "rows": [
@@ -11675,5 +11675,502 @@
     "meets_limit": 6
    }
   ]
+ },
+ "E": {
+  "rows": [
+   {
+    "trip": "t01",
+    "system": "this app",
+    "km": 1.81,
+    "agree": 0.983,
+    "protected_dot": 0.0,
+    "protected_osm": 0.0,
+    "no_lane_dot": 0.895,
+    "no_lane_osm": 0.895
+   },
+   {
+    "trip": "t01",
+    "system": "plain routing",
+    "km": 1.81,
+    "agree": 0.983,
+    "protected_dot": 0.0,
+    "protected_osm": 0.0,
+    "no_lane_dot": 0.895,
+    "no_lane_osm": 0.895
+   },
+   {
+    "trip": "t01",
+    "system": "Google",
+    "km": 1.88,
+    "agree": 0.984,
+    "protected_dot": 0.0,
+    "protected_osm": 0.0,
+    "no_lane_dot": 0.676,
+    "no_lane_osm": 0.676
+   },
+   {
+    "trip": "t02",
+    "system": "this app",
+    "km": 20.76,
+    "agree": 0.885,
+    "protected_dot": 0.729,
+    "protected_osm": 0.817,
+    "no_lane_dot": 0.105,
+    "no_lane_osm": 0.021
+   },
+   {
+    "trip": "t02",
+    "system": "plain routing",
+    "km": 19.43,
+    "agree": 0.862,
+    "protected_dot": 0.658,
+    "protected_osm": 0.793,
+    "no_lane_dot": 0.133,
+    "no_lane_osm": 0.024
+   },
+   {
+    "trip": "t02",
+    "system": "Google",
+    "km": 19.63,
+    "agree": 0.931,
+    "protected_dot": 0.635,
+    "protected_osm": 0.69,
+    "no_lane_dot": 0.14,
+    "no_lane_osm": 0.115
+   },
+   {
+    "trip": "t03",
+    "system": "this app",
+    "km": 4.98,
+    "agree": 0.955,
+    "protected_dot": 0.889,
+    "protected_osm": 0.882,
+    "no_lane_dot": 0.052,
+    "no_lane_osm": 0.055
+   },
+   {
+    "trip": "t03",
+    "system": "plain routing",
+    "km": 4.98,
+    "agree": 0.955,
+    "protected_dot": 0.889,
+    "protected_osm": 0.882,
+    "no_lane_dot": 0.052,
+    "no_lane_osm": 0.055
+   },
+   {
+    "trip": "t03",
+    "system": "Google",
+    "km": 4.99,
+    "agree": 0.957,
+    "protected_dot": 0.564,
+    "protected_osm": 0.57,
+    "no_lane_dot": 0.254,
+    "no_lane_osm": 0.257
+   },
+   {
+    "trip": "t04",
+    "system": "this app",
+    "km": 3.15,
+    "agree": 0.817,
+    "protected_dot": 0.775,
+    "protected_osm": 0.958,
+    "no_lane_dot": 0.13,
+    "no_lane_osm": 0.042
+   },
+   {
+    "trip": "t04",
+    "system": "plain routing",
+    "km": 3.15,
+    "agree": 0.817,
+    "protected_dot": 0.775,
+    "protected_osm": 0.958,
+    "no_lane_dot": 0.13,
+    "no_lane_osm": 0.042
+   },
+   {
+    "trip": "t04",
+    "system": "Google",
+    "km": 3.1,
+    "agree": 0.844,
+    "protected_dot": 0.78,
+    "protected_osm": 0.936,
+    "no_lane_dot": 0.04,
+    "no_lane_osm": 0.04
+   },
+   {
+    "trip": "t05",
+    "system": "this app",
+    "km": 3.35,
+    "agree": 0.978,
+    "protected_dot": 0.679,
+    "protected_osm": 0.702,
+    "no_lane_dot": 0.237,
+    "no_lane_osm": 0.237
+   },
+   {
+    "trip": "t05",
+    "system": "plain routing",
+    "km": 3.35,
+    "agree": 0.978,
+    "protected_dot": 0.679,
+    "protected_osm": 0.702,
+    "no_lane_dot": 0.237,
+    "no_lane_osm": 0.237
+   },
+   {
+    "trip": "t05",
+    "system": "Google",
+    "km": 3.36,
+    "agree": 0.975,
+    "protected_dot": 0.681,
+    "protected_osm": 0.698,
+    "no_lane_dot": 0.237,
+    "no_lane_osm": 0.237
+   },
+   {
+    "trip": "t06",
+    "system": "this app",
+    "km": 4.56,
+    "agree": 0.985,
+    "protected_dot": 0.68,
+    "protected_osm": 0.679,
+    "no_lane_dot": 0.099,
+    "no_lane_osm": 0.108
+   },
+   {
+    "trip": "t06",
+    "system": "plain routing",
+    "km": 4.56,
+    "agree": 0.985,
+    "protected_dot": 0.68,
+    "protected_osm": 0.679,
+    "no_lane_dot": 0.099,
+    "no_lane_osm": 0.108
+   },
+   {
+    "trip": "t06",
+    "system": "Google",
+    "km": 4.56,
+    "agree": 0.986,
+    "protected_dot": 0.679,
+    "protected_osm": 0.679,
+    "no_lane_dot": 0.1,
+    "no_lane_osm": 0.108
+   },
+   {
+    "trip": "t07",
+    "system": "this app",
+    "km": 3.6,
+    "agree": 0.878,
+    "protected_dot": 0.861,
+    "protected_osm": 0.867,
+    "no_lane_dot": 0.008,
+    "no_lane_osm": 0.019
+   },
+   {
+    "trip": "t07",
+    "system": "plain routing",
+    "km": 3.6,
+    "agree": 0.878,
+    "protected_dot": 0.861,
+    "protected_osm": 0.867,
+    "no_lane_dot": 0.008,
+    "no_lane_osm": 0.019
+   },
+   {
+    "trip": "t07",
+    "system": "Google",
+    "km": 4.43,
+    "agree": 0.912,
+    "protected_dot": 0.524,
+    "protected_osm": 0.532,
+    "no_lane_dot": 0.251,
+    "no_lane_osm": 0.248
+   },
+   {
+    "trip": "t08",
+    "system": "this app",
+    "km": 1.19,
+    "agree": 0.983,
+    "protected_dot": 1.0,
+    "protected_osm": 0.983,
+    "no_lane_dot": 0.0,
+    "no_lane_osm": 0.0
+   },
+   {
+    "trip": "t08",
+    "system": "plain routing",
+    "km": 1.19,
+    "agree": 0.983,
+    "protected_dot": 1.0,
+    "protected_osm": 0.983,
+    "no_lane_dot": 0.0,
+    "no_lane_osm": 0.0
+   },
+   {
+    "trip": "t08",
+    "system": "Google",
+    "km": 1.23,
+    "agree": 0.97,
+    "protected_dot": 1.0,
+    "protected_osm": 0.97,
+    "no_lane_dot": 0.0,
+    "no_lane_osm": 0.001
+   },
+   {
+    "trip": "t09",
+    "system": "this app",
+    "km": 1.97,
+    "agree": 0.81,
+    "protected_dot": 0.322,
+    "protected_osm": 0.461,
+    "no_lane_dot": 0.279,
+    "no_lane_osm": 0.279
+   },
+   {
+    "trip": "t09",
+    "system": "plain routing",
+    "km": 1.97,
+    "agree": 0.81,
+    "protected_dot": 0.322,
+    "protected_osm": 0.461,
+    "no_lane_dot": 0.279,
+    "no_lane_osm": 0.279
+   },
+   {
+    "trip": "t09",
+    "system": "Google",
+    "km": 1.45,
+    "agree": 1.0,
+    "protected_dot": 0.0,
+    "protected_osm": 0.0,
+    "no_lane_dot": 1.0,
+    "no_lane_osm": 1.0
+   },
+   {
+    "trip": "t10",
+    "system": "this app",
+    "km": 6.32,
+    "agree": 0.984,
+    "protected_dot": 0.62,
+    "protected_osm": 0.62,
+    "no_lane_dot": 0.06,
+    "no_lane_osm": 0.07
+   },
+   {
+    "trip": "t10",
+    "system": "plain routing",
+    "km": 6.32,
+    "agree": 0.984,
+    "protected_dot": 0.62,
+    "protected_osm": 0.62,
+    "no_lane_dot": 0.06,
+    "no_lane_osm": 0.07
+   },
+   {
+    "trip": "t10",
+    "system": "Google",
+    "km": 6.61,
+    "agree": 0.976,
+    "protected_dot": 0.267,
+    "protected_osm": 0.267,
+    "no_lane_dot": 0.158,
+    "no_lane_osm": 0.167
+   },
+   {
+    "trip": "t11",
+    "system": "this app",
+    "km": 2.36,
+    "agree": 0.531,
+    "protected_dot": 0.0,
+    "protected_osm": 0.469,
+    "no_lane_dot": 0.898,
+    "no_lane_osm": 0.436
+   },
+   {
+    "trip": "t11",
+    "system": "plain routing",
+    "km": 2.36,
+    "agree": 0.531,
+    "protected_dot": 0.0,
+    "protected_osm": 0.469,
+    "no_lane_dot": 0.898,
+    "no_lane_osm": 0.436
+   },
+   {
+    "trip": "t11",
+    "system": "Google",
+    "km": 2.68,
+    "agree": 0.533,
+    "protected_dot": 0.0,
+    "protected_osm": 0.37,
+    "no_lane_dot": 0.639,
+    "no_lane_osm": 0.179
+   },
+   {
+    "trip": "t12",
+    "system": "this app",
+    "km": 2.84,
+    "agree": 0.893,
+    "protected_dot": 0.035,
+    "protected_osm": 0.0,
+    "no_lane_dot": 0.152,
+    "no_lane_osm": 0.188
+   },
+   {
+    "trip": "t12",
+    "system": "plain routing",
+    "km": 2.84,
+    "agree": 0.893,
+    "protected_dot": 0.035,
+    "protected_osm": 0.0,
+    "no_lane_dot": 0.152,
+    "no_lane_osm": 0.188
+   },
+   {
+    "trip": "t12",
+    "system": "Google",
+    "km": 3.4,
+    "agree": 0.887,
+    "protected_dot": 0.103,
+    "protected_osm": 0.156,
+    "no_lane_dot": 0.158,
+    "no_lane_osm": 0.108
+   },
+   {
+    "trip": "t13",
+    "system": "this app",
+    "km": 2.97,
+    "agree": 0.987,
+    "protected_dot": 0.056,
+    "protected_osm": 0.048,
+    "no_lane_dot": 0.944,
+    "no_lane_osm": 0.947
+   },
+   {
+    "trip": "t13",
+    "system": "plain routing",
+    "km": 2.97,
+    "agree": 0.987,
+    "protected_dot": 0.056,
+    "protected_osm": 0.048,
+    "no_lane_dot": 0.944,
+    "no_lane_osm": 0.947
+   },
+   {
+    "trip": "t13",
+    "system": "Google",
+    "km": 3.39,
+    "agree": 0.972,
+    "protected_dot": 0.599,
+    "protected_osm": 0.579,
+    "no_lane_dot": 0.208,
+    "no_lane_osm": 0.211
+   },
+   {
+    "trip": "t14",
+    "system": "this app",
+    "km": 9.83,
+    "agree": 0.912,
+    "protected_dot": 0.762,
+    "protected_osm": 0.824,
+    "no_lane_dot": 0.046,
+    "no_lane_osm": 0.058
+   },
+   {
+    "trip": "t14",
+    "system": "plain routing",
+    "km": 9.9,
+    "agree": 0.823,
+    "protected_dot": 0.816,
+    "protected_osm": 0.879,
+    "no_lane_dot": 0.002,
+    "no_lane_osm": 0.107
+   },
+   {
+    "trip": "t14",
+    "system": "Google",
+    "km": 9.88,
+    "agree": 0.928,
+    "protected_dot": 0.686,
+    "protected_osm": 0.748,
+    "no_lane_dot": 0.189,
+    "no_lane_osm": 0.189
+   },
+   {
+    "trip": "t15",
+    "system": "this app",
+    "km": 2.66,
+    "agree": 0.961,
+    "protected_dot": 0.013,
+    "protected_osm": 0.008,
+    "no_lane_dot": 0.837,
+    "no_lane_osm": 0.839
+   },
+   {
+    "trip": "t15",
+    "system": "plain routing",
+    "km": 2.66,
+    "agree": 0.961,
+    "protected_dot": 0.013,
+    "protected_osm": 0.008,
+    "no_lane_dot": 0.837,
+    "no_lane_osm": 0.839
+   },
+   {
+    "trip": "t15",
+    "system": "Google",
+    "km": 3.43,
+    "agree": 0.966,
+    "protected_dot": 0.42,
+    "protected_osm": 0.42,
+    "no_lane_dot": 0.184,
+    "no_lane_osm": 0.184
+   }
+  ],
+  "matrix": {
+   "protected": {
+    "protected": 0.5694,
+    "painted": 0.0043,
+    "shared": 0.0,
+    "unpaved": 0.0,
+    "none": 0.0022
+   },
+   "painted": {
+    "protected": 0.0097,
+    "painted": 0.1309,
+    "shared": 0.005,
+    "unpaved": 0.0,
+    "none": 0.0012
+   },
+   "shared": {
+    "protected": 0.0165,
+    "painted": 0.0063,
+    "shared": 0.0407,
+    "unpaved": 0.0,
+    "none": 0.0064
+   },
+   "unpaved": {
+    "protected": 0.0,
+    "painted": 0.0,
+    "shared": 0.0,
+    "unpaved": 0.0,
+    "none": 0.0
+   },
+   "none": {
+    "protected": 0.0391,
+    "painted": 0.0002,
+    "shared": 0.0,
+    "unpaved": 0.0012,
+    "none": 0.167
+   }
+  },
+  "km": 217.5,
+  "agree": 0.908,
+  "protected_dot": 0.576,
+  "protected_osm": 0.635,
+  "no_lane_dot": 0.208,
+  "no_lane_osm": 0.177
  }
 }

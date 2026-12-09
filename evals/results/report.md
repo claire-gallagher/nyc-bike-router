@@ -1,7 +1,7 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-09 21:57 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
+15 trips across the five boroughs, run 2026-12-09 22:03 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
 
 ### Averages over trips
 | Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | On Google's route | Miles |
@@ -286,3 +286,64 @@ Every trip whose route (default survey, own bike) crosses a bridge, scored three
 | t15 | West 252 Street | 0% | 10 m model only | 11.3 | 74.6 | 1 |
 | t15 | West 252 Street | 0% | straight ramp on bridges | 11.2 | 74.1 | 1 |
 | t15 | West 252 Street | 0% | LiDAR bridge decks | 11.2 | 74.1 | 1 |
+
+## Part E: lane data, NYC DOT vs OpenStreetMap
+Every route from part A for the default rider (this app, plain routing, Google; 217.5 km in all), with its lane at each point read from NYC DOT's bike map and from OpenStreetMap's cycleway tags (scripts/prep_osm_lanes.py), matched by the same direction-aware code. OSM is what another city would have. The two agree on the lane type for 91% of the distance. Protected: DOT 58%, OSM 64%. No lane: DOT 21%, OSM 18%.
+
+### Share of all distance, by DOT's lane type (rows) and OSM's (columns)
+|  | OSM: protected | OSM: painted | OSM: shared | OSM: unpaved | OSM: none |
+|---|---|---|---|---|---|
+| DOT: protected | 57% | 0% | 0% | 0% | 0% |
+| DOT: painted | 1% | 13% | 0% | 0% | 0% |
+| DOT: shared | 2% | 1% | 4% | 0% | 1% |
+| DOT: unpaved | 0% | 0% | 0% | 0% | 0% |
+| DOT: none | 4% | 0% | 0% | 0% | 17% |
+
+### Per route
+| Trip | Route from | km | Same lane type | Protected (DOT) | Protected (OSM) | No lane (DOT) | No lane (OSM) |
+|---|---|---|---|---|---|---|---|
+| t01 | this app | 1.81 | 98% | 0% | 0% | 90% | 90% |
+| t01 | plain routing | 1.81 | 98% | 0% | 0% | 90% | 90% |
+| t01 | Google | 1.88 | 98% | 0% | 0% | 68% | 68% |
+| t02 | this app | 20.8 | 88% | 73% | 82% | 10% | 2% |
+| t02 | plain routing | 19.4 | 86% | 66% | 79% | 13% | 2% |
+| t02 | Google | 19.6 | 93% | 64% | 69% | 14% | 12% |
+| t03 | this app | 4.98 | 96% | 89% | 88% | 5% | 6% |
+| t03 | plain routing | 4.98 | 96% | 89% | 88% | 5% | 6% |
+| t03 | Google | 4.99 | 96% | 56% | 57% | 25% | 26% |
+| t04 | this app | 3.15 | 82% | 78% | 96% | 13% | 4% |
+| t04 | plain routing | 3.15 | 82% | 78% | 96% | 13% | 4% |
+| t04 | Google | 3.10 | 84% | 78% | 94% | 4% | 4% |
+| t05 | this app | 3.35 | 98% | 68% | 70% | 24% | 24% |
+| t05 | plain routing | 3.35 | 98% | 68% | 70% | 24% | 24% |
+| t05 | Google | 3.36 | 98% | 68% | 70% | 24% | 24% |
+| t06 | this app | 4.56 | 98% | 68% | 68% | 10% | 11% |
+| t06 | plain routing | 4.56 | 98% | 68% | 68% | 10% | 11% |
+| t06 | Google | 4.56 | 99% | 68% | 68% | 10% | 11% |
+| t07 | this app | 3.60 | 88% | 86% | 87% | 1% | 2% |
+| t07 | plain routing | 3.60 | 88% | 86% | 87% | 1% | 2% |
+| t07 | Google | 4.43 | 91% | 52% | 53% | 25% | 25% |
+| t08 | this app | 1.19 | 98% | 100% | 98% | 0% | 0% |
+| t08 | plain routing | 1.19 | 98% | 100% | 98% | 0% | 0% |
+| t08 | Google | 1.23 | 97% | 100% | 97% | 0% | 0% |
+| t09 | this app | 1.97 | 81% | 32% | 46% | 28% | 28% |
+| t09 | plain routing | 1.97 | 81% | 32% | 46% | 28% | 28% |
+| t09 | Google | 1.45 | 100% | 0% | 0% | 100% | 100% |
+| t10 | this app | 6.32 | 98% | 62% | 62% | 6% | 7% |
+| t10 | plain routing | 6.32 | 98% | 62% | 62% | 6% | 7% |
+| t10 | Google | 6.61 | 98% | 27% | 27% | 16% | 17% |
+| t11 | this app | 2.36 | 53% | 0% | 47% | 90% | 44% |
+| t11 | plain routing | 2.36 | 53% | 0% | 47% | 90% | 44% |
+| t11 | Google | 2.68 | 53% | 0% | 37% | 64% | 18% |
+| t12 | this app | 2.84 | 89% | 4% | 0% | 15% | 19% |
+| t12 | plain routing | 2.84 | 89% | 4% | 0% | 15% | 19% |
+| t12 | Google | 3.40 | 89% | 10% | 16% | 16% | 11% |
+| t13 | this app | 2.97 | 99% | 6% | 5% | 94% | 95% |
+| t13 | plain routing | 2.97 | 99% | 6% | 5% | 94% | 95% |
+| t13 | Google | 3.39 | 97% | 60% | 58% | 21% | 21% |
+| t14 | this app | 9.83 | 91% | 76% | 82% | 5% | 6% |
+| t14 | plain routing | 9.90 | 82% | 82% | 88% | 0% | 11% |
+| t14 | Google | 9.88 | 93% | 69% | 75% | 19% | 19% |
+| t15 | this app | 2.66 | 96% | 1% | 1% | 84% | 84% |
+| t15 | plain routing | 2.66 | 96% | 1% | 1% | 84% | 84% |
+| t15 | Google | 3.43 | 97% | 42% | 42% | 18% | 18% |
