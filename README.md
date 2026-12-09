@@ -22,7 +22,7 @@ Start each from the live app. Replies take 30 to 90 s; the side panel shows each
 **Task 1: notes change the profile.** Let's Ride → From `Columbus Circle`, To `Chelsea Piers` → Citi Bike → hills 3 → speed 2 → scenery 5 → notes: `My knee is a bit sore today, and I want to grab a coffee on the way.` → Plan my ride.
 
 - The tags show **climbs ≤ 3%** (hills 3 alone gives 5%) and **stop: coffee**, with a sentence explaining why.
-- A route of about 3 miles on protected lanes and the Hudson River Greenway, with a coffee stop, an end dock near Pier 61 and the walk from it. Under the reply: **Checked by the route critic: accepted first time**.
+- A route of about 3 miles on protected lanes and the Hudson River Greenway. On the map: a labeled coffee cup at a café on the way, an **X** at the dock where the ride ends, two smaller backup docks, the walk, and a flag at Chelsea Piers. Under the reply, the route critic's verdict.
 
 **Task 2: the critic sends a route back.** Let's Ride → From `Apollo Theater`, To `Columbia University` → My own bike → hills 1 → leave the rest → Plan my ride.
 
