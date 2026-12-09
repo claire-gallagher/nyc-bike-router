@@ -1,7 +1,7 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-09 22:15 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
+15 trips across the five boroughs, run 2026-12-09 23:09 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
 
 ### Averages over trips
 | Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | On Google's route | Miles |
@@ -370,3 +370,82 @@ Every route from part A for the default rider (this app, plain routing, Google; 
 | t15 | this app | 2.66 | 96% | 1% | 1% | 84% | 84% |
 | t15 | plain routing | 2.66 | 96% | 1% | 1% | 84% | 84% |
 | t15 | Google | 3.43 | 97% | 42% | 42% | 18% | 18% |
+
+## Part F: street elevation, USGS 10 m vs 1 m LiDAR
+This app's route (default survey) and Google's for every trip (30 routes, 146.4 km), graded with the USGS 10 m model the app uses and with the 2017 NYC LiDAR bare-earth DEM averaged to 1 m (streamed from NOAA's copy along each route; the survey Project 1 used). Bridges get the same LiDAR deck heights in both, so differences come from streets. A climb counts when it is over the limit and too long to walk. Missed: LiDAR finds it and 10 m has nothing within 50 m. Invented: the reverse. Mean elevation difference 0.59 m.
+
+### Averages per route
+| Elevation | Steepest climb % | Climbing m |
+|---|---|---|
+| USGS 10 m | 7.33 | 39.9 |
+| LiDAR 1 m | 6.50 | 41.0 |
+
+### Climbs too long to walk, at each survey limit
+| Limit | Found by LiDAR | Found by 10 m | Missed by 10 m | Invented by 10 m | Routes where pass/fail differs |
+|---|---|---|---|---|---|
+| 3% | 48 | 50 | 12 | 12 | 5 |
+| 5% | 28 | 36 | 12 | 18 | 9 |
+| 7% | 16 | 22 | 8 | 14 | 9 |
+
+### Climbs 10 m missed
+| Trip | Route from | Limit % | Climb (LiDAR grade, where) |
+|---|---|---|---|
+| t01 | this app | 7 | La Salle Street (8.4%, mile 0.73) |
+| t02 | this app | 3 | Clermont Avenue (2.6%, mile 11.61) |
+| t02 | this app | 5 | Clermont Avenue (4.0%, mile 10.97) |
+| t02 | Google | 3 | Riverside Dr (3.9%, mile 0.70) |
+| t02 | Google | 5 | Empire State Trl/Hudson River Greenway (6.2%, mile 2.39) |
+| t02 | Google | 7 | Empire State Trl/Hudson River Greenway (3.5%, mile 2.41) |
+| t07 | Google | 3 | Beak St (8.2%, mile 2.16); Beak St (8.3%, mile 2.58) |
+| t07 | Google | 5 | Beak St (8.2%, mile 2.16); Beak St (8.3%, mile 2.59) |
+| t07 | Google | 7 | Beak St (8.2%, mile 2.17); Beak St (8.3%, mile 2.60) |
+| t08 | Google | 3 | 9th St (3.0%, mile 0.63) |
+| t09 | Google | 3 | S Portland Ave (6.5%, mile 0.02) |
+| t09 | Google | 5 | S Portland Ave (6.5%, mile 0.03) |
+| t09 | Google | 7 | S Portland Ave (6.5%, mile 0.03) |
+| t10 | this app | 3 | Park Avenue (3.9%, mile 1.88); East 188th Street (5.1%, mile 3.53) |
+| t10 | this app | 5 | East 188th Street (5.1%, mile 3.53) |
+| t10 | Google | 5 | E 188th St (5.1%, mile 3.38) |
+| t10 | Google | 7 | E 167th St (7.9%, mile 0.69) |
+| t11 | Google | 3 | College Point Blvd (2.8%, mile 0.39) |
+| t12 | this app | 5 | Richmond Terrace (4.0%, mile 1.65) |
+| t13 | this app | 5 | Park Avenue South (6.1%, mile 0.58) |
+| t13 | this app | 7 | Park Avenue South (5.2%, mile 0.61) |
+| t15 | this app | 3 | Henry Hudson Parkway East (4.7%, mile 1.32) |
+| t15 | Google | 3 | Arlington Ave (5.7%, mile 1.83); Arlington Ave (6.1%, mile 1.97) |
+| t15 | Google | 5 | W 254th St (6.2%, mile 1.76); Arlington Ave (5.7%, mile 1.84); Arlington Ave (6.1%, mile 1.99) |
+| t15 | Google | 7 | W 254th St (6.2%, mile 1.77) |
+
+### Per route
+| Trip | Route from | km | Mean diff m | Max diff m | Steepest 10 m | Steepest LiDAR | Climbing 10 m | Climbing LiDAR | Error |
+|---|---|---|---|---|---|---|---|---|---|
+| t01 | this app | 1.81 | 1.46 | 5.20 | 10.7 | 8.80 | 33.2 | 32.4 |  |
+| t01 | Google | 1.88 | 0.92 | 1.80 | 10.6 | 6.60 | 36.2 | 37.6 |  |
+| t02 | this app | 20.8 | 0.36 | 4.40 | 11.1 | 10.5 | 136.7 | 145.4 |  |
+| t02 | Google | 19.6 | 0.24 | 2.90 | 11.1 | 9.90 | 126.7 | 130.4 |  |
+| t03 | this app | 4.98 | 0.21 | 3.40 | 7.30 | 0.00 | 12.2 | 10.5 |  |
+| t03 | Google | 4.99 | 0.39 | 2.10 | 4.90 | 4.90 | 11.7 | 8.70 |  |
+| t04 | this app | 3.15 | 0.16 | 1.50 | 4.40 | 4.40 | 32.4 | 33.2 |  |
+| t04 | Google | 3.10 | 0.18 | 1.70 | 4.30 | 4.30 | 31.8 | 32.8 |  |
+| t05 | this app | 3.35 | 0.19 | 1.80 | 7.60 | 7.60 | 33.8 | 36.4 |  |
+| t05 | Google | 3.36 | 0.19 | 1.80 | 4.00 | 4.00 | 33.9 | 36.5 |  |
+| t06 | this app | 4.56 | 0.66 | 2.10 | 7.90 | 5.30 | 31.3 | 31.0 |  |
+| t06 | Google | 4.56 | 0.66 | 2.10 | 7.60 | 5.50 | 31.2 | 31.0 |  |
+| t07 | this app | 3.60 | 0.92 | 3.10 | 11.9 | 10.0 | 33.0 | 30.2 |  |
+| t07 | Google | 4.43 | 1.42 | 7.70 | 11.4 | 12.0 | 98.0 | 90.4 |  |
+| t08 | this app | 1.19 | 0.51 | 1.60 | 8.20 | 4.20 | 37.0 | 36.8 |  |
+| t08 | Google | 1.23 | 0.48 | 1.40 | 8.50 | 4.10 | 37.6 | 37.0 |  |
+| t09 | this app | 1.97 | 0.45 | 1.40 | 3.40 | 4.50 | 13.0 | 14.1 |  |
+| t09 | Google | 1.45 | 0.60 | 2.50 | 2.50 | 8.30 | 16.6 | 16.6 |  |
+| t10 | this app | 6.32 | 1.23 | 4.30 | 10.7 | 5.70 | 59.1 | 63.2 |  |
+| t10 | Google | 6.61 | 0.82 | 5.60 | 10.1 | 9.70 | 78.4 | 70.6 |  |
+| t11 | this app | 2.36 | 0.87 | 2.50 | 3.70 | 4.20 | 7.50 | 13.6 |  |
+| t11 | Google | 2.68 | 0.88 | 2.30 | 4.60 | 4.10 | 9.70 | 15.9 |  |
+| t12 | this app | 2.84 | 0.14 | 2.10 | 6.40 | 6.00 | 24.1 | 23.8 |  |
+| t12 | Google | 3.40 | 0.11 | 2.40 | 8.30 | 6.10 | 37.6 | 38.2 |  |
+| t13 | this app | 2.97 | 0.63 | 3.80 | 4.30 | 8.00 | 10.5 | 12.9 |  |
+| t13 | Google | 3.39 | 0.58 | 6.10 | 3.50 | 3.70 | 14.5 | 25.2 |  |
+| t14 | this app | 9.83 | 0.43 | 7.20 | 2.40 | 11.9 | 14.4 | 17.8 |  |
+| t14 | Google | 9.88 | 0.47 | 7.00 | 8.30 | 4.00 | 13.8 | 17.8 |  |
+| t15 | this app | 2.66 | 0.84 | 3.90 | 11.2 | 8.40 | 74.1 | 74.6 |  |
+| t15 | Google | 3.43 | 0.70 | 2.50 | 9.10 | 8.20 | 66.0 | 64.8 |  |

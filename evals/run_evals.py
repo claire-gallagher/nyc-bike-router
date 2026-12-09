@@ -39,7 +39,7 @@ import rider_profile  # noqa: E402
 import grade  # noqa: E402
 import tools  # noqa: E402
 from baselines import BaselineUnavailable, google, plain  # noqa: E402
-from score import overlap, score_analysis  # noqa: E402
+from score import STEEPEST_AT_PCT, climb_m, overlap, score_analysis  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
 TRIPS = HERE / "trips.jsonl"
@@ -373,6 +373,151 @@ def part_e(trips: list[dict], lanes) -> dict:
             "no_lane_osm": round(sum(matrix[d]["none"] for d in tiers), 3)}
 
 
+# --- F: street elevation, USGS 10 m vs 1 m LiDAR ---
+
+# The 2017 NYC LiDAR bare-earth DEM (1 ft), streamed from NOAA's cloud-optimized copy: only small
+# windows along each route are read. The same survey Project 1 (rollerblade-router) used, averaged
+# to 1 m the same way, so curbs and gutters don't add noise.
+LIDAR_DEM = ("/vsicurl/https://noaa-nos-coastal-lidar-pds.s3.amazonaws.com/dem/"
+             "NYC_topobathy_BE_DEM_2017_9307/NYC_topobathy_BE_DEM_2017_m9307_EPSG-6539.vrt")
+US_FT = 1200 / 3937  # meters per US survey foot (the DEM is in feet, EPSG:6539)
+LIDAR_CHUNK = 60  # route points per window read (~300 m)
+LIMITS = (3.0, 5.0, 7.0)  # the survey's climb limits: hills 1 (with notes), hills 2, hills 3
+
+
+def lidar_elevations(points):
+    """Elevation in meters at each (lat, lng) from the 1 m-averaged LiDAR DEM, or None over no data."""
+    import math
+    import os
+
+    import numpy as np
+    import rasterio
+    from pyproj import Transformer
+    from rasterio.enums import Resampling
+    from rasterio.windows import from_bounds
+
+    os.environ.update(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", CPL_VSIL_CURL_ALLOWED_EXTENSIONS=".tif,.vrt",
+                      GDAL_HTTP_MULTIRANGE="YES", GDAL_HTTP_MERGE_CONSECUTIVE_RANGES="YES",
+                      GDAL_HTTP_MAX_RETRY="5", GDAL_HTTP_RETRY_DELAY="2")
+    out = []
+    with rasterio.open(LIDAR_DEM) as src:
+        to_src = Transformer.from_crs("EPSG:4326", src.crs, always_xy=True)
+        px = 1.0 / US_FT  # a 1 m cell, in feet
+        for k in range(0, len(points), LIDAR_CHUNK):
+            chunk = points[k:k + LIDAR_CHUNK]
+            xs, ys = to_src.transform([p[1] for p in chunk], [p[0] for p in chunk])
+            left, bottom = math.floor(min(xs) / px) * px - 2 * px, math.floor(min(ys) / px) * px - 2 * px
+            right, top = math.ceil(max(xs) / px) * px + 2 * px, math.ceil(max(ys) / px) * px + 2 * px
+            w, h = round((right - left) / px), round((top - bottom) / px)
+            grid = src.read(1, window=from_bounds(left, bottom, right, top, transform=src.transform),
+                            out_shape=(h, w), resampling=Resampling.average, masked=True, boundless=True)
+            grid = grid.filled(np.nan) * US_FT
+            for x, y in zip(xs, ys):  # bilinear between 1 m cell centers
+                c, r = (x - left) / px - 0.5, (top - y) / px - 0.5
+                c0, r0 = math.floor(c), math.floor(r)
+                if not (0 <= c0 < w - 1 and 0 <= r0 < h - 1):
+                    out.append(None)
+                    continue
+                fc, fr = c - c0, r - r0
+                q = grid[r0:r0 + 2, c0:c0 + 2]
+                v = (q[0, 0] * (1 - fc) * (1 - fr) + q[0, 1] * fc * (1 - fr)
+                     + q[1, 0] * (1 - fc) * fr + q[1, 1] * fc * fr)
+                out.append(None if np.isnan(v) else float(v))
+    return out
+
+
+def _climbs(a, limit):
+    """Real climbs over limit that are too long to walk: the ones that fail a route."""
+    return [s for s in grade.find_stretches(a, limit) if not s.possible_artifact and not grade.is_walkable_climb(s)]
+
+
+SAME_CLIMB_M = 50  # two models place the same hill a few dozen meters apart: within this, it's one climb
+
+
+def _missed(found, other):
+    """Climbs in found with no climb in other overlapping them (within SAME_CLIMB_M)."""
+    return [s for s in found
+            if not any(o.start_m - SAME_CLIMB_M < s.end_m and s.start_m < o.end_m + SAME_CLIMB_M for o in other)]
+
+
+def _street_route(steps, lanes, limit_for_score=7.0):
+    """One route scored with both elevation sources. Bridges get the same LiDAR deck heights in both,
+    so differences come from the streets."""
+    import bridges
+    import elevation
+
+    points = grade.analyze_route(steps, lambda pts: [0.0] * len(pts)).points
+    mask = bridges.bridge_mask(points)
+    deck = bridges.deck_heights(points, mask)
+    usgs = bridges.smooth_bridges(elevation.load_dem().sample(points), mask, deck)
+    lidar = bridges.smooth_bridges(lidar_elevations(points), mask, deck)
+    a10 = grade.analyze_route(steps, lambda pts: usgs)
+    a1 = grade.analyze_route(steps, lambda pts: lidar)
+    diffs = [abs(u - l) for u, l in zip(usgs, lidar) if u is not None and l is not None]
+    row = {"km": round(a10.dist_m[-1] / 1000, 2) if a10.dist_m else 0,
+           "mean_abs_diff_m": round(statistics.mean(diffs), 2) if diffs else None,
+           "max_abs_diff_m": round(max(diffs), 1) if diffs else None,
+           "lidar_coverage": round(len(diffs) / len(points), 3) if points else 0}
+    for name, a in (("usgs", a10), ("lidar", a1)):
+        row[f"steepest_{name}"] = grade.steepest_climb(a, STEEPEST_AT_PCT)[0]
+        row[f"climb_m_{name}"] = climb_m(a)
+    for limit in LIMITS:
+        c10, c1 = _climbs(a10, limit), _climbs(a1, limit)
+        key = f"{limit:g}"
+        row[f"climbs_usgs_{key}"], row[f"climbs_lidar_{key}"] = len(c10), len(c1)
+        row[f"missed_by_usgs_{key}"] = [f"{s.street} ({s.sustained_grade_pct:.1f}%, mile {s.start_m / 1609.34:.2f})"
+                                        for s in _missed(c1, c10)]
+        row[f"false_in_usgs_{key}"] = len(_missed(c10, c1))
+        row[f"verdict_differs_{key}"] = (not c10) != (not c1)
+    return row
+
+
+def part_f(trips: list[dict], lanes) -> dict:
+    """This app's route (default survey, own bike) and Google's for every trip, graded with USGS 10 m
+    (what the app uses) and with 1 m LiDAR. How often does 10 m miss a climb LiDAR finds, or invent one?"""
+    answers = RIDERS["default"]
+    jobs = []
+    for trip in trips:
+        token = tools.PROFILE.set(survey_profile(answers))
+        try:
+            out = json.loads(tools.plan_bike_route(_where(trip["origin"]), _where(trip["destination"])))
+        finally:
+            tools.PROFILE.reset(token)
+        if "error" not in out:
+            jobs.append((trip["id"], "this app", tools.ROUTES[out["routes"][0]["route_id"]]["route"]["steps"]))
+        try:
+            jobs.append((trip["id"], "Google", google(trip["id"], trip["origin"], trip["destination"])["steps"]))
+        except BaselineUnavailable:
+            pass
+
+    def one(job):
+        trip_id, system, steps = job
+        try:
+            return {"trip": trip_id, "system": system, **_street_route(steps, lanes)}
+        except Exception as e:  # a failed stream is reported, not filled in
+            return {"trip": trip_id, "system": system, "error": f"{type(e).__name__}: {str(e)[:150]}"}
+
+    with ThreadPoolExecutor(WORKERS) as pool:
+        rows = list(pool.map(one, jobs))
+    ok = [r for r in rows if "error" not in r]
+    summary = {"routes": len(rows), "errors": len(rows) - len(ok), "km": round(sum(r["km"] for r in ok), 1),
+               "mean_abs_diff_m": _mean(r["mean_abs_diff_m"] for r in ok),
+               "steepest_usgs": _mean(r["steepest_usgs"] for r in ok),
+               "steepest_lidar": _mean(r["steepest_lidar"] for r in ok),
+               "climb_m_usgs": _mean(r["climb_m_usgs"] for r in ok),
+               "climb_m_lidar": _mean(r["climb_m_lidar"] for r in ok), "by_limit": {}}
+    for limit in LIMITS:
+        key = f"{limit:g}"
+        summary["by_limit"][key] = {
+            "climbs_usgs": sum(r[f"climbs_usgs_{key}"] for r in ok),
+            "climbs_lidar": sum(r[f"climbs_lidar_{key}"] for r in ok),
+            "missed_by_usgs": sum(len(r[f"missed_by_usgs_{key}"]) for r in ok),
+            "false_in_usgs": sum(r[f"false_in_usgs_{key}"] for r in ok),
+            "verdict_differs": sum(r[f"verdict_differs_{key}"] for r in ok),
+        }
+    return {"rows": rows, "summary": summary}
+
+
 # --- C: agents ---
 
 async def _agent_trip(trip: dict, answers: dict, notes: str = "", bike_share: bool = False) -> dict:
@@ -628,6 +773,32 @@ def report(results: dict) -> tuple[str, str]:
                 for r in e["rows"]]
         add("Per route", table=(["Trip", "Route from", "km", "Same lane type", "Protected (DOT)", "Protected (OSM)",
                                  "No lane (DOT)", "No lane (OSM)"], rows))
+    if "F" in results:
+        s = results["F"]["summary"]
+        add("Part F: street elevation, USGS 10 m vs 1 m LiDAR",
+            f"This app's route (default survey) and Google's for every trip ({s['routes'] - s['errors']} routes, "
+            f"{s['km']} km), graded with the USGS 10 m model the app uses and with the 2017 NYC LiDAR bare-earth "
+            "DEM averaged to 1 m (streamed from NOAA's copy along each route; the survey Project 1 used). Bridges get "
+            "the same LiDAR deck heights in both, so differences come from streets. A climb counts when it is over "
+            "the limit and too long to walk. Missed: LiDAR finds it and 10 m has nothing within 50 m. Invented: the "
+            f"reverse. Mean elevation difference {_fmt(s['mean_abs_diff_m'])} m.")
+        rows = [["USGS 10 m", _fmt(s["steepest_usgs"]), _fmt(s["climb_m_usgs"])],
+                ["LiDAR 1 m", _fmt(s["steepest_lidar"]), _fmt(s["climb_m_lidar"])]]
+        add("Averages per route", table=(["Elevation", "Steepest climb %", "Climbing m"], rows))
+        rows = [[f"{k}%", v["climbs_lidar"], v["climbs_usgs"], v["missed_by_usgs"], v["false_in_usgs"],
+                 v["verdict_differs"]] for k, v in s["by_limit"].items()]
+        add("Climbs too long to walk, at each survey limit", table=(
+            ["Limit", "Found by LiDAR", "Found by 10 m", "Missed by 10 m", "Invented by 10 m",
+             "Routes where pass/fail differs"], rows))
+        missed = [[r["trip"], r["system"], k, "; ".join(r[f"missed_by_usgs_{k}"])]
+                  for r in results["F"]["rows"] if "error" not in r for k in ("3", "5", "7") if r[f"missed_by_usgs_{k}"]]
+        if missed:
+            add("Climbs 10 m missed", table=(["Trip", "Route from", "Limit %", "Climb (LiDAR grade, where)"], missed))
+        rows = [[r["trip"], r["system"], _fmt(r.get("km")), _fmt(r.get("mean_abs_diff_m")), _fmt(r.get("max_abs_diff_m")),
+                 _fmt(r.get("steepest_usgs")), _fmt(r.get("steepest_lidar")), _fmt(r.get("climb_m_usgs")),
+                 _fmt(r.get("climb_m_lidar")), r.get("error", "")] for r in results["F"]["rows"]]
+        add("Per route", table=(["Trip", "Route from", "km", "Mean diff m", "Max diff m", "Steepest 10 m",
+                                 "Steepest LiDAR", "Climbing 10 m", "Climbing LiDAR", "Error"], rows))
     title = "NYC Bike Router: eval results"
     md_text = f"# {title}\n" + "".join(md)
     html_text = (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title><style>"
@@ -640,7 +811,7 @@ def report(results: dict) -> tuple[str, str]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--parts", default="A,B,C,D,E")
+    ap.add_argument("--parts", default="A,B,C,D,E,F")
     ap.add_argument("--trips", default="")
     args = ap.parse_args()
     parts = {p.strip().upper() for p in args.parts.split(",")}
@@ -652,7 +823,7 @@ def main():
     results["meta"] = {"trips": len(trips), "run_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
     for part, fn in (("A", lambda: part_a(trips, lanes)), ("B", lambda: part_b(trips, lanes)),
                      ("C", lambda: part_c(trips)), ("D", lambda: part_d(trips, lanes)),
-                     ("E", lambda: part_e(trips, lanes))):
+                     ("E", lambda: part_e(trips, lanes)), ("F", lambda: part_f(trips, lanes))):
         if part in parts:
             start = time.monotonic()
             print(f"Part {part}...", flush=True)

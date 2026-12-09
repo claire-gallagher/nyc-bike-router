@@ -106,3 +106,17 @@ def test_token_use_is_counted_by_agent_only_when_a_tally_is_set():
         planner.TOKENS.reset(tally)
     assert got["Planner"] == {"calls": 2, "input": 2500, "cached_input": 0, "output": 300, "thinking": 0}
     assert got["Critic"]["input"] == 800 and planner.TOKENS.get() is None
+
+
+def test_a_climb_counts_as_found_when_the_other_model_has_one_nearby():
+    from types import SimpleNamespace
+
+    import run_evals
+
+    def climb(start, end):
+        return SimpleNamespace(start_m=start, end_m=end)
+
+    lidar = [climb(1000, 1100), climb(3000, 3080)]
+    usgs = [climb(1130, 1220)]  # the same hill, placed 30 m later
+    assert run_evals._missed(lidar, usgs) == [lidar[1]]
+    assert run_evals._missed(usgs, lidar) == []
