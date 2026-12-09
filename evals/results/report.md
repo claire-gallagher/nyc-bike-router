@@ -1,7 +1,7 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-08 00:44 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
+15 trips across the five boroughs, run 2026-12-09 21:43 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
 
 ### Averages over trips
 | Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | Miles |
@@ -194,13 +194,13 @@ One slider at a time from 1 to 5, the other two at 3, own bike. A promise holds 
 | 5 | 7.63 | 37.0 | 3.02 | 20.6 | 48% | 0.55 | 32% |
 
 ## Part C: planner and critic agents
-5 trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini. Accepted 5 of 5; sent back at least once on 3; mean 1.60 rounds and 27.6 s (max 41 s); final route meets the limit on 2, with unavoidable climbs disclosed on 3.
+5 trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini. Accepted 5 of 5; sent back at least once on 3; mean 1.80 rounds and 49 s (max 83 s); final route meets the limit on 2, with unavoidable climbs disclosed on 3.
 
 ### Per trip
 | trip | seconds | rounds | sent_back | accepted | must_fix_first_round | reply_issues_last_round | unavoidable_disclosed | final_route_meets_limit | tool_calls | error |
 |---|---|---|---|---|---|---|---|---|---|---|
-| t01 | 41 | 2 | yes | yes | 1 | 0 | yes | no | 4 | - |
-| t02 | 37 | 2 | yes | yes | 6 | 0 | yes | no | 4 | - |
-| t03 | 13 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
-| t04 | 27 | 2 | yes | yes | 1 | 0 | yes | no | 3 | - |
+| t01 | 83 | 3 | yes | yes | 2 | 0 | yes | no | 4 | - |
+| t02 | 68 | 2 | yes | yes | 6 | 0 | yes | no | 3 | - |
+| t03 | 19 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
+| t04 | 55 | 2 | yes | yes | 1 | 0 | yes | no | 5 | - |
 | t10 | 20 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |

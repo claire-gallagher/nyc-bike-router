@@ -1,7 +1,7 @@
 {
  "meta": {
   "trips": 15,
-  "run_at": "2026-12-08 00:44 UTC"
+  "run_at": "2026-12-09 21:43 UTC"
  },
  "A": {
   "rows": [
@@ -8212,20 +8212,20 @@
   "rows": [
    {
     "trip": "t01",
-    "seconds": 41,
-    "rounds": 2,
+    "seconds": 83,
+    "rounds": 3,
     "sent_back": true,
     "accepted": true,
-    "must_fix_first_round": 1,
+    "must_fix_first_round": 2,
     "reply_issues_last_round": 0,
     "unavoidable_disclosed": true,
     "final_route_meets_limit": false,
     "tool_calls": 4,
-    "reply_words": 134
+    "reply_words": 167
    },
    {
     "trip": "t02",
-    "seconds": 37,
+    "seconds": 68,
     "rounds": 2,
     "sent_back": true,
     "accepted": true,
@@ -8233,12 +8233,12 @@
     "reply_issues_last_round": 0,
     "unavoidable_disclosed": true,
     "final_route_meets_limit": false,
-    "tool_calls": 4,
-    "reply_words": 220
+    "tool_calls": 3,
+    "reply_words": 183
    },
    {
     "trip": "t03",
-    "seconds": 13,
+    "seconds": 19,
     "rounds": 1,
     "sent_back": false,
     "accepted": true,
@@ -8247,11 +8247,11 @@
     "unavoidable_disclosed": false,
     "final_route_meets_limit": true,
     "tool_calls": 1,
-    "reply_words": 141
+    "reply_words": 118
    },
    {
     "trip": "t04",
-    "seconds": 27,
+    "seconds": 55,
     "rounds": 2,
     "sent_back": true,
     "accepted": true,
@@ -8259,8 +8259,8 @@
     "reply_issues_last_round": 0,
     "unavoidable_disclosed": true,
     "final_route_meets_limit": false,
-    "tool_calls": 3,
-    "reply_words": 152
+    "tool_calls": 5,
+    "reply_words": 157
    },
    {
     "trip": "t10",
@@ -8273,7 +8273,7 @@
     "unavoidable_disclosed": false,
     "final_route_meets_limit": true,
     "tool_calls": 2,
-    "reply_words": 134
+    "reply_words": 169
    }
   ],
   "summary": {
@@ -8282,9 +8282,9 @@
    "rider": "new rider",
    "accepted": 5,
    "sent_back": 3,
-   "mean_rounds": 1.6,
-   "mean_seconds": 27.6,
-   "max_seconds": 41,
+   "mean_rounds": 1.8,
+   "mean_seconds": 49,
+   "max_seconds": 83,
    "final_meets_limit": 2,
    "unavoidable_disclosed": 3
   }
