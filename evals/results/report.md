@@ -1,7 +1,7 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-09 21:50 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
+15 trips across the five boroughs, run 2026-12-09 21:57 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb is one over the limit that is too long to walk.
 
 ### Averages over trips
 | Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | On Google's route | Miles |
@@ -242,3 +242,47 @@ The same sweeps, each route compared with Google's bicycle route for the trip. O
 | t03 | 19 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
 | t04 | 55 | 2 | yes | yes | 1 | 0 | yes | no | 5 | - |
 | t10 | 20 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
+
+## Part D: bridge elevation, 10 m model vs LiDAR
+Every trip whose route (default survey, own bike) crosses a bridge, scored three ways: the 10 m bare-earth model alone (it follows the water or ground under a bridge), a straight ramp across each bridge (what a city without LiDAR gets), and LiDAR deck heights (what the app uses). The route is the same in all three, so differences come from the bridges alone. LiDAR is used for bridge decks only, so hills on streets can't be compared this way. Possible artifacts are climbs the app flags as likely elevation errors rather than real hills.
+
+### Averages over trips with a bridge
+| Elevation source | Trips | Steepest climb % | Climbing m | Possible artifacts | Meets 7% limit |
+|---|---|---|---|---|---|
+| 10 m model only | 10 | 8.37 | 39.8 | 21 | 7 of 10 |
+| straight ramp on bridges | 10 | 6.92 | 33.9 | 16 | 7 of 10 |
+| LiDAR bridge decks | 10 | 7.88 | 43.8 | 19 | 6 of 10 |
+
+### Per trip
+| Trip | Bridges | LiDAR coverage | Elevation source | Steepest % | Climbing m | Possible artifacts |
+|---|---|---|---|---|---|---|
+| t02 | Manhattan Bridge, West 46 St Pedestrian Overpass | 43% | 10 m model only | 11.1 | 118.9 | 2 |
+| t02 | Manhattan Bridge, West 46 St Pedestrian Overpass | 43% | straight ramp on bridges | 11.1 | 105.4 | 1 |
+| t02 | Manhattan Bridge, West 46 St Pedestrian Overpass | 43% | LiDAR bridge decks | 11.1 | 136.7 | 2 |
+| t03 | West 46 St Pedestrian Overpass, West 55 Street | 6% | 10 m model only | 8.40 | 9.60 | 0 |
+| t03 | West 46 St Pedestrian Overpass, West 55 Street | 6% | straight ramp on bridges | 7.30 | 9.20 | 0 |
+| t03 | West 46 St Pedestrian Overpass, West 55 Street | 6% | LiDAR bridge decks | 7.30 | 12.2 | 1 |
+| t04 | Brooklyn Bridge Pedestrian Path | 64% | 10 m model only | 4.80 | 32.5 | 2 |
+| t04 | Brooklyn Bridge Pedestrian Path | 64% | straight ramp on bridges | 2.40 | 9.10 | 0 |
+| t04 | Brooklyn Bridge Pedestrian Path | 64% | LiDAR bridge decks | 4.40 | 32.4 | 0 |
+| t05 | Williamsburg Bridge | 83% | 10 m model only | 11.8 | 19.0 | 0 |
+| t05 | Williamsburg Bridge | 83% | straight ramp on bridges | 0.00 | 2.60 | 0 |
+| t05 | Williamsburg Bridge | 83% | LiDAR bridge decks | 7.60 | 33.8 | 0 |
+| t06 | Ed Koch Queensboro Br Bike Path | 100% | 10 m model only | 7.90 | 21.4 | 0 |
+| t06 | Ed Koch Queensboro Br Bike Path | 100% | straight ramp on bridges | 7.90 | 21.4 | 0 |
+| t06 | Ed Koch Queensboro Br Bike Path | 100% | LiDAR bridge decks | 7.90 | 31.3 | 1 |
+| t07 | Inwood Hill Park Greenway, West 181 Street Pedestr | 0% | 10 m model only | 11.0 | 35.9 | 3 |
+| t07 | Inwood Hill Park Greenway, West 181 Street Pedestr | 0% | straight ramp on bridges | 11.9 | 33.0 | 1 |
+| t07 | Inwood Hill Park Greenway, West 181 Street Pedestr | 0% | LiDAR bridge decks | 11.9 | 33.0 | 1 |
+| t10 | East 165 Street, East 178 St Footbridge, East 179  | 0% | 10 m model only | 10.7 | 60.2 | 12 |
+| t10 | East 165 Street, East 178 St Footbridge, East 179  | 0% | straight ramp on bridges | 10.7 | 59.1 | 12 |
+| t10 | East 165 Street, East 178 St Footbridge, East 179  | 0% | LiDAR bridge decks | 10.7 | 59.1 | 12 |
+| t13 | Park Avenue Viaduct | 0% | 10 m model only | 4.30 | 10.5 | 0 |
+| t13 | Park Avenue Viaduct | 0% | straight ramp on bridges | 4.30 | 10.5 | 0 |
+| t13 | Park Avenue Viaduct | 0% | LiDAR bridge decks | 4.30 | 10.5 | 0 |
+| t14 | East 8-Sherman St Ped Overpass, Ocean Parkway | 0% | 10 m model only | 2.40 | 15.1 | 1 |
+| t14 | East 8-Sherman St Ped Overpass, Ocean Parkway | 0% | straight ramp on bridges | 2.40 | 14.4 | 1 |
+| t14 | East 8-Sherman St Ped Overpass, Ocean Parkway | 0% | LiDAR bridge decks | 2.40 | 14.4 | 1 |
+| t15 | West 252 Street | 0% | 10 m model only | 11.3 | 74.6 | 1 |
+| t15 | West 252 Street | 0% | straight ramp on bridges | 11.2 | 74.1 | 1 |
+| t15 | West 252 Street | 0% | LiDAR bridge decks | 11.2 | 74.1 | 1 |

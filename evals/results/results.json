@@ -1,7 +1,7 @@
 {
  "meta": {
   "trips": 15,
-  "run_at": "2026-12-09 21:50 UTC"
+  "run_at": "2026-12-09 21:57 UTC"
  },
  "A": {
   "rows": [
@@ -11315,5 +11315,365 @@
    "final_meets_limit": 2,
    "unavoidable_disclosed": 3
   }
+ },
+ "D": {
+  "rows": [
+   {
+    "trip": "t02",
+    "source": "10 m model only",
+    "bridges": "Manhattan Bridge, West 46 St Pedestrian Overpass",
+    "lidar_coverage": 0.43,
+    "steepest_climb_pct": 11.1,
+    "climb_m": 118.9,
+    "long_climbs_over_limit": 5,
+    "meets_limit": false,
+    "possible_artifacts": 2
+   },
+   {
+    "trip": "t02",
+    "source": "straight ramp on bridges",
+    "bridges": "Manhattan Bridge, West 46 St Pedestrian Overpass",
+    "lidar_coverage": 0.43,
+    "steepest_climb_pct": 11.1,
+    "climb_m": 105.4,
+    "long_climbs_over_limit": 3,
+    "meets_limit": false,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t02",
+    "source": "LiDAR bridge decks",
+    "bridges": "Manhattan Bridge, West 46 St Pedestrian Overpass",
+    "lidar_coverage": 0.43,
+    "steepest_climb_pct": 11.1,
+    "climb_m": 136.7,
+    "long_climbs_over_limit": 4,
+    "meets_limit": false,
+    "possible_artifacts": 2
+   },
+   {
+    "trip": "t03",
+    "source": "10 m model only",
+    "bridges": "West 46 St Pedestrian Overpass, West 55 Street",
+    "lidar_coverage": 0.06,
+    "steepest_climb_pct": 8.4,
+    "climb_m": 9.6,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t03",
+    "source": "straight ramp on bridges",
+    "bridges": "West 46 St Pedestrian Overpass, West 55 Street",
+    "lidar_coverage": 0.06,
+    "steepest_climb_pct": 7.3,
+    "climb_m": 9.2,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t03",
+    "source": "LiDAR bridge decks",
+    "bridges": "West 46 St Pedestrian Overpass, West 55 Street",
+    "lidar_coverage": 0.06,
+    "steepest_climb_pct": 7.3,
+    "climb_m": 12.2,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t04",
+    "source": "10 m model only",
+    "bridges": "Brooklyn Bridge Pedestrian Path",
+    "lidar_coverage": 0.64,
+    "steepest_climb_pct": 4.8,
+    "climb_m": 32.5,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 2
+   },
+   {
+    "trip": "t04",
+    "source": "straight ramp on bridges",
+    "bridges": "Brooklyn Bridge Pedestrian Path",
+    "lidar_coverage": 0.64,
+    "steepest_climb_pct": 2.4,
+    "climb_m": 9.1,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t04",
+    "source": "LiDAR bridge decks",
+    "bridges": "Brooklyn Bridge Pedestrian Path",
+    "lidar_coverage": 0.64,
+    "steepest_climb_pct": 4.4,
+    "climb_m": 32.4,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t05",
+    "source": "10 m model only",
+    "bridges": "Williamsburg Bridge",
+    "lidar_coverage": 0.83,
+    "steepest_climb_pct": 11.8,
+    "climb_m": 19.0,
+    "long_climbs_over_limit": 1,
+    "meets_limit": false,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t05",
+    "source": "straight ramp on bridges",
+    "bridges": "Williamsburg Bridge",
+    "lidar_coverage": 0.83,
+    "steepest_climb_pct": 0.0,
+    "climb_m": 2.6,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t05",
+    "source": "LiDAR bridge decks",
+    "bridges": "Williamsburg Bridge",
+    "lidar_coverage": 0.83,
+    "steepest_climb_pct": 7.6,
+    "climb_m": 33.8,
+    "long_climbs_over_limit": 1,
+    "meets_limit": false,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t06",
+    "source": "10 m model only",
+    "bridges": "Ed Koch Queensboro Br Bike Path",
+    "lidar_coverage": 1.0,
+    "steepest_climb_pct": 7.9,
+    "climb_m": 21.4,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t06",
+    "source": "straight ramp on bridges",
+    "bridges": "Ed Koch Queensboro Br Bike Path",
+    "lidar_coverage": 1.0,
+    "steepest_climb_pct": 7.9,
+    "climb_m": 21.4,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t06",
+    "source": "LiDAR bridge decks",
+    "bridges": "Ed Koch Queensboro Br Bike Path",
+    "lidar_coverage": 1.0,
+    "steepest_climb_pct": 7.9,
+    "climb_m": 31.3,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t07",
+    "source": "10 m model only",
+    "bridges": "Inwood Hill Park Greenway, West 181 Street Pedestrian Ovps",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 11.0,
+    "climb_m": 35.9,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 3
+   },
+   {
+    "trip": "t07",
+    "source": "straight ramp on bridges",
+    "bridges": "Inwood Hill Park Greenway, West 181 Street Pedestrian Ovps",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 11.9,
+    "climb_m": 33.0,
+    "long_climbs_over_limit": 1,
+    "meets_limit": false,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t07",
+    "source": "LiDAR bridge decks",
+    "bridges": "Inwood Hill Park Greenway, West 181 Street Pedestrian Ovps",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 11.9,
+    "climb_m": 33.0,
+    "long_climbs_over_limit": 1,
+    "meets_limit": false,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t10",
+    "source": "10 m model only",
+    "bridges": "East 165 Street, East 178 St Footbridge, East 179 St Footbridge, Jerome Avenue",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 10.7,
+    "climb_m": 60.2,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 12
+   },
+   {
+    "trip": "t10",
+    "source": "straight ramp on bridges",
+    "bridges": "East 165 Street, East 178 St Footbridge, East 179 St Footbridge, Jerome Avenue",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 10.7,
+    "climb_m": 59.1,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 12
+   },
+   {
+    "trip": "t10",
+    "source": "LiDAR bridge decks",
+    "bridges": "East 165 Street, East 178 St Footbridge, East 179 St Footbridge, Jerome Avenue",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 10.7,
+    "climb_m": 59.1,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 12
+   },
+   {
+    "trip": "t13",
+    "source": "10 m model only",
+    "bridges": "Park Avenue Viaduct",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 4.3,
+    "climb_m": 10.5,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t13",
+    "source": "straight ramp on bridges",
+    "bridges": "Park Avenue Viaduct",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 4.3,
+    "climb_m": 10.5,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t13",
+    "source": "LiDAR bridge decks",
+    "bridges": "Park Avenue Viaduct",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 4.3,
+    "climb_m": 10.5,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 0
+   },
+   {
+    "trip": "t14",
+    "source": "10 m model only",
+    "bridges": "East 8-Sherman St Ped Overpass, Ocean Parkway",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 2.4,
+    "climb_m": 15.1,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t14",
+    "source": "straight ramp on bridges",
+    "bridges": "East 8-Sherman St Ped Overpass, Ocean Parkway",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 2.4,
+    "climb_m": 14.4,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t14",
+    "source": "LiDAR bridge decks",
+    "bridges": "East 8-Sherman St Ped Overpass, Ocean Parkway",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 2.4,
+    "climb_m": 14.4,
+    "long_climbs_over_limit": 0,
+    "meets_limit": true,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t15",
+    "source": "10 m model only",
+    "bridges": "West 252 Street",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 11.3,
+    "climb_m": 74.6,
+    "long_climbs_over_limit": 4,
+    "meets_limit": false,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t15",
+    "source": "straight ramp on bridges",
+    "bridges": "West 252 Street",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 11.2,
+    "climb_m": 74.1,
+    "long_climbs_over_limit": 4,
+    "meets_limit": false,
+    "possible_artifacts": 1
+   },
+   {
+    "trip": "t15",
+    "source": "LiDAR bridge decks",
+    "bridges": "West 252 Street",
+    "lidar_coverage": 0.0,
+    "steepest_climb_pct": 11.2,
+    "climb_m": 74.1,
+    "long_climbs_over_limit": 4,
+    "meets_limit": false,
+    "possible_artifacts": 1
+   }
+  ],
+  "summary": [
+   {
+    "source": "10 m model only",
+    "trips": 10,
+    "steepest_climb_pct": 8.37,
+    "climb_m": 39.77,
+    "possible_artifacts": 21,
+    "meets_limit": 7
+   },
+   {
+    "source": "straight ramp on bridges",
+    "trips": 10,
+    "steepest_climb_pct": 6.92,
+    "climb_m": 33.88,
+    "possible_artifacts": 16,
+    "meets_limit": 7
+   },
+   {
+    "source": "LiDAR bridge decks",
+    "trips": 10,
+    "steepest_climb_pct": 7.88,
+    "climb_m": 43.75,
+    "possible_artifacts": 19,
+    "meets_limit": 6
+   }
+  ]
  }
 }

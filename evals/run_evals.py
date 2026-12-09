@@ -253,6 +253,63 @@ def vs_google(rows: list[dict], slider: str) -> list[dict]:
     return out
 
 
+# --- D: elevation sources on bridges ---
+
+def _bridge_elevations(points):
+    """Elevation along a route three ways: the raw 10 m bare-earth model (which follows the water or
+    ground under a bridge), a straight ramp across each bridge (what a city without LiDAR gets), and
+    the app's LiDAR deck heights."""
+    import bridges
+    import elevation
+
+    raw = elevation.load_dem().sample(points)
+    mask = bridges.bridge_mask(points)
+    return {"10 m model only": raw,
+            "straight ramp on bridges": bridges.smooth_bridges(raw, mask, None),
+            "LiDAR bridge decks": bridges.smooth_bridges(raw, mask, bridges.deck_heights(points, mask))}
+
+
+def part_d(trips: list[dict], lanes) -> dict:
+    """For every trip whose route (default survey, own bike) crosses a bridge: the same route scored
+    with each elevation source. Differences come from the bridges alone."""
+    import bridges
+
+    answers = RIDERS["default"]
+    limit = survey_profile(answers).max_uphill_pct
+    rows = []
+    for trip in trips:
+        token = tools.PROFILE.set(survey_profile(answers))
+        try:
+            out = json.loads(tools.plan_bike_route(_where(trip["origin"]), _where(trip["destination"])))
+        finally:
+            tools.PROFILE.reset(token)
+        if "error" in out:
+            continue
+        steps = tools.ROUTES[out["routes"][0]["route_id"]]["route"]["steps"]
+        points = grade.analyze_route(steps, lambda pts: [0.0] * len(pts)).points
+        crossed = bridges.crossings(points)
+        if not crossed:
+            continue
+        for source, z in _bridge_elevations(points).items():
+            a = grade.analyze_route(steps, lambda pts, z=z: z)
+            m = score_analysis(a, limit, lanes)
+            rows.append({"trip": trip["id"], "source": source,
+                         "bridges": ", ".join(sorted({c.get("name") or "unnamed" for c in crossed})),
+                         "lidar_coverage": round(statistics.mean(c["deck_coverage"] for c in crossed), 2),
+                         **{k: m[k] for k in ("steepest_climb_pct", "climb_m", "long_climbs_over_limit", "meets_limit")},
+                         "possible_artifacts": sum(s.possible_artifact for s in grade.find_stretches(a, limit))})
+    summary = []
+    for source in ("10 m model only", "straight ramp on bridges", "LiDAR bridge decks"):
+        ok = [r for r in rows if r["source"] == source]
+        if ok:
+            summary.append({"source": source, "trips": len(ok),
+                            "steepest_climb_pct": _mean(r["steepest_climb_pct"] for r in ok),
+                            "climb_m": _mean(r["climb_m"] for r in ok),
+                            "possible_artifacts": sum(r["possible_artifacts"] for r in ok),
+                            "meets_limit": sum(r["meets_limit"] for r in ok)})
+    return {"rows": rows, "summary": summary}
+
+
 # --- C: agents ---
 
 async def _agent_trip(trip: dict, answers: dict) -> dict:
@@ -428,6 +485,23 @@ def report(results: dict) -> tuple[str, str]:
         keys = ["trip", "seconds", "rounds", "sent_back", "accepted", "must_fix_first_round",
                 "reply_issues_last_round", "unavoidable_disclosed", "final_route_meets_limit", "tool_calls", "error"]
         add("Per trip", table=(keys, [[_fmt(r.get(k)) for k in keys] for r in results["C"]["rows"]]))
+    if "D" in results:
+        add("Part D: bridge elevation, 10 m model vs LiDAR",
+            "Every trip whose route (default survey, own bike) crosses a bridge, scored three ways: the 10 m "
+            "bare-earth model alone (it follows the water or ground under a bridge), a straight ramp across each "
+            "bridge (what a city without LiDAR gets), and LiDAR deck heights (what the app uses). The route is the "
+            "same in all three, so differences come from the bridges alone. LiDAR is used for bridge decks only, "
+            "so hills on streets can't be compared this way. Possible artifacts are climbs the app flags as likely "
+            "elevation errors rather than real hills.")
+        rows = [[s["source"], s["trips"], _fmt(s["steepest_climb_pct"]), _fmt(s["climb_m"]),
+                 s["possible_artifacts"], f"{s['meets_limit']} of {s['trips']}"] for s in results["D"]["summary"]]
+        add("Averages over trips with a bridge", table=(["Elevation source", "Trips", "Steepest climb %",
+                                                          "Climbing m", "Possible artifacts", "Meets 7% limit"], rows))
+        rows = [[r["trip"], r["bridges"][:50], _fmt(r["lidar_coverage"], True), r["source"],
+                 _fmt(r["steepest_climb_pct"]), _fmt(r["climb_m"]), r["possible_artifacts"]]
+                for r in results["D"]["rows"]]
+        add("Per trip", table=(["Trip", "Bridges", "LiDAR coverage", "Elevation source", "Steepest %",
+                                "Climbing m", "Possible artifacts"], rows))
     title = "NYC Bike Router: eval results"
     md_text = f"# {title}\n" + "".join(md)
     html_text = (f"<!DOCTYPE html><html><head><meta charset='utf-8'><title>{title}</title><style>"
@@ -440,7 +514,7 @@ def report(results: dict) -> tuple[str, str]:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--parts", default="A,B,C")
+    ap.add_argument("--parts", default="A,B,C,D")
     ap.add_argument("--trips", default="")
     args = ap.parse_args()
     parts = {p.strip().upper() for p in args.parts.split(",")}
@@ -451,7 +525,7 @@ def main():
     results = json.loads(path.read_text()) if path.exists() else {}  # keep parts not rerun
     results["meta"] = {"trips": len(trips), "run_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")}
     for part, fn in (("A", lambda: part_a(trips, lanes)), ("B", lambda: part_b(trips, lanes)),
-                     ("C", lambda: part_c(trips))):
+                     ("C", lambda: part_c(trips)), ("D", lambda: part_d(trips, lanes))):
         if part in parts:
             start = time.monotonic()
             print(f"Part {part}...", flush=True)
