@@ -57,6 +57,14 @@ How to plan (be quick: every step makes the rider wait):
 
 Answer with route_id (the route you recommend) and reply (your message to the rider).
 
+Follow-ups in the same chat: the rider may ask for changes before approving a route.
+- A change to the route ("avoid 10th Ave", "a different coffee place", "add a stop at the library",
+  "less traffic"): call plan_bike_route again for the same trip with the change (a waypoint, avoid,
+  or a new stop from find_place) and recommend the new route. Say in one line what changed and how
+  it compares with the route before (miles, protected share, steepest climb).
+- A question about a route ("why this café?", "how steep is the bridge?"): answer from the routes
+  already planned in this chat, without planning again, and leave route_id null.
+
 When the reviewer sends your answer back: if it lists climbs to fix, re-plan once with a waypoint on
 the street it suggests (get_grade_details shows the cross streets if you need them), then answer
 with whichever route is better. If it lists only reply problems, just correct the reply. Some hills

@@ -313,6 +313,45 @@
                 background: #fff;
                 cursor: pointer;
             }
+            /* View toggles: show or hide the tool-call panels and the earlier messages. */
+            .view-bar {
+                display: flex;
+                gap: 6px;
+                align-items: center;
+                padding: 6px 16px;
+                border-bottom: 1px solid var(--line);
+                font-size: 0.75rem;
+                color: var(--muted);
+            }
+            .view-bar button {
+                font: inherit;
+                padding: 3px 9px;
+                border-radius: 999px;
+                border: 1px solid var(--line);
+                background: #fff;
+                cursor: pointer;
+                color: var(--muted);
+            }
+            .view-bar button[aria-pressed="true"] {
+                background: #1d2433;
+                border-color: #1d2433;
+                color: #fff;
+            }
+            #messages.hide-tools details.tools {
+                display: none;
+            }
+            /* Earlier messages hidden: still show the latest routes, so they can be approved. */
+            #messages.latest-only .msg:not(.latest):not(.current-routes) {
+                display: none;
+            }
+            .version {
+                font-size: 0.7rem;
+                font-weight: 700;
+                text-transform: uppercase;
+                letter-spacing: 0.04em;
+                color: var(--muted);
+                margin: 10px 0 4px;
+            }
             @media (max-width: 800px) {
                 #panel {
                     top: auto;
@@ -823,6 +862,11 @@
                 <div class="tags" id="profile-tags"></div>
                 <button id="edit-btn" title="Change your answers">Edit</button>
             </div>
+            <div class="view-bar">
+                Show:
+                <button id="toggle-history" aria-pressed="true" title="Show or hide earlier messages">Earlier messages</button>
+                <button id="toggle-tools" aria-pressed="true" title="Show or hide the tool calls and the critic's reviews">Tool calls</button>
+            </div>
             <div id="messages"></div>
             <div id="input-area">
                 <textarea id="user-input" rows="2" placeholder="Ask for changes, e.g. avoid the bridge, add a coffee stop"></textarea>
@@ -1291,6 +1335,22 @@
                 }
             }
 
+            // --- View toggles (remembered in this browser) ---
+            let routeVersion = 0; // each reply that plans routes is a new version the rider can approve
+            function viewToggle(id, cls, onMeans) {
+                const btn = document.getElementById(id);
+                const key = "view:" + id;
+                function set(on) {
+                    btn.setAttribute("aria-pressed", String(on));
+                    messages.classList.toggle(cls, on !== onMeans);
+                    localStorage.setItem(key, on ? "1" : "0");
+                }
+                set(localStorage.getItem(key) !== "0");
+                btn.addEventListener("click", () => set(btn.getAttribute("aria-pressed") !== "true"));
+            }
+            viewToggle("toggle-history", "latest-only", true);
+            viewToggle("toggle-tools", "hide-tools", true);
+
             // --- Send ---
             async function send(text) {
                 text = (text ?? userInput.value).trim();
@@ -1298,9 +1358,11 @@
                 userInput.value = "";
                 sendBtn.disabled = true;
                 document.querySelector(".welcome")?.remove();
-                addMessage("user", text);
+                messages.querySelectorAll(".msg.latest").forEach((m) => m.classList.remove("latest"));
+                addMessage("user", text).classList.add("latest");
 
                 const reply = addMessage("assistant", "");
+                reply.classList.add("latest");
                 reply.classList.add("loading");
                 const content = reply.querySelector(".content");
                 const started = Date.now();
@@ -1327,7 +1389,14 @@
                             const reviews = event.reviews || [];
                             const last = reviews[reviews.length - 1];
                             if (last) reply.appendChild(reviewBadge(reviews));
-                            renderRoutes(reply, plannedRoutes(event.tool_calls || [], last && last.route_id));
+                            const routes = plannedRoutes(event.tool_calls || [], last && last.route_id);
+                            if (routes.length) {
+                                messages.querySelectorAll(".current-routes").forEach((m) => m.classList.remove("current-routes"));
+                                reply.classList.add("current-routes");
+                                routeVersion += 1;
+                                reply.appendChild(el("div", "version", routeVersion === 1 ? "Routes" : "Revision " + (routeVersion - 1)));
+                            }
+                            renderRoutes(reply, routes);
                             panel.finish();
                         }
                     }
@@ -1351,6 +1420,7 @@
             clearBtn.addEventListener("click", async () => {
                 if (sessionId) await fetch("/clear?session_id=" + encodeURIComponent(sessionId), { method: "POST" });
                 sessionId = null;
+                routeVersion = 0;
                 currentProfile = null;
                 messages.replaceChildren();
                 if (routeLayer) routeLayer.remove();
