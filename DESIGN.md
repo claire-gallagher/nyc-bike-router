@@ -26,11 +26,10 @@ The Planner reads
 
 The planning agent proposes routes, while a critic agent scores each route against the user's preference profile to ensure that grade limits, detour ratio for waypoints, protected bike path percentage, etc. are all enforced. 'CriticVerdict` is passed back to the planner with a max of 3 rounds. 
 
-The final routes are then displayed to the user for review, and they can select their favorite to export as a GPX.
+The final routes are then displayed to the user for review, and they can select their favorite to export as a GPX for live navigation cues.
 
 
 ### 3. Evaluation
-Offline Eval Suite:
 
 **Is it correct?**
 For every combination of survey preferences, ensure that the max grade, share of protected bike lane segments, etc. are correct (i.e. if user selects no elevation/flat), does the tool provide a satisfactory route?
@@ -49,7 +48,7 @@ For example, test the percent overlap in route segments for a given selection of
 
 
 ### 4: Token cost
-Estimate of how much the agent costs to run per-task: TODO
+The cost is split roughly 70/30 planning/critic agent. When checked 12-9-26, `gemini-flash-3.5` costs $1.50/million input tokens + $9.00/million output tokens. The average run costs ~16k input tokens and ~4.5k output tokens (including reasoning, see `evals\results\report.md`), which equates to ~$0.05 per task. This could be reduced by getting rid of the planner/critic loop architecture, but this iteration is partly what provides a better route for the user. At this cost, it would likely be challenging to scale to a free app that gets heavy use. 
 
 ### 5: Metrics
 If this tool was scaled up to many users, I would be curious about:
