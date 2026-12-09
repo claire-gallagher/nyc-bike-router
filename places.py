@@ -75,11 +75,14 @@ def find_places(query: str, limit: int = 5) -> list[dict]:
 # Names of places find_place returned, by the "lat,lng" it gave the model to use: so a stop passed
 # back as coordinates still shows on the map as "Think Coffee", not as a pair of numbers.
 _NAMED: dict[str, str] = {}
+_STOPS: set[str] = set()  # the ones found as stops on the way (coffee), not steering points
 
 
-def remember_name(lat: float, lng: float, name: str) -> str:
+def remember_name(lat: float, lng: float, name: str, stop: bool = False) -> str:
     key = f"{lat:.6f},{lng:.6f}"
     _NAMED[key] = name.split(",")[0]
+    if stop:
+        _STOPS.add(key)
     return key
 
 
@@ -136,7 +139,9 @@ def resolve(place: str) -> dict:
         lat, lng = float(m[1]), float(m[2])
         if not in_service_area(lat, lng):
             raise MapsError(f"{place} is outside the area this router covers (the five boroughs of New York City).")
-        return {"name": _NAMED.get(f"{lat:.6f},{lng:.6f}", place.strip()), "lat": lat, "lng": lng}
+        key = f"{lat:.6f},{lng:.6f}"
+        return {"name": _NAMED.get(key, place.strip()), "lat": lat, "lng": lng,
+                **({"kind": "stop"} if key in _STOPS else {})}
     found = _first_hit(clean_query(place))
     if not found:
         raise MapsError(

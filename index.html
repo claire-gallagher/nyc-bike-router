@@ -839,7 +839,7 @@
             <div class="row"><svg width="26" height="12"><line x1="2" y1="6" x2="24" y2="6" stroke="#7c3aed" stroke-width="10" stroke-linecap="round" /><line x1="2" y1="6" x2="24" y2="6" stroke="#f97316" stroke-width="4" stroke-linecap="round" /></svg>outlined: climb over your limit</div>
             <div class="row"><svg width="26" height="8"><line x1="0" y1="4" x2="26" y2="4" stroke="#98a2b3" stroke-width="5" /></svg>no grade data</div>
             <div class="title">Places</div>
-            <div class="row"><span style="width:26px;display:inline-flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="#7a4a1e"/><path d="M7.5 10h9v4.5a4.5 4.5 0 0 1-9 0z" fill="#fff"/></svg></span>stop on the way</div>
+            <div class="row"><span style="width:26px;display:inline-flex;justify-content:center"><svg width="14" height="19" viewBox="0 0 24 32"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" fill="#344054"/><circle cx="12" cy="11.5" r="3.8" fill="#fff"/></svg></span>stop on the way</div>
             <div class="row"><span style="width:26px;display:inline-flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#0066cc"/><path d="M7.5 7.5l9 9M16.5 7.5l-9 9" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/></svg></span>Citi Bike dock where the ride ends</div>
             <div class="row"><span style="width:26px;display:inline-flex;justify-content:center"><svg width="14" height="14" viewBox="0 0 18 18"><circle cx="9" cy="9" r="8" fill="#fff" stroke="#0066cc" stroke-width="2"/><path d="M6 6l6 6M12 6l-6 6" stroke="#0066cc" stroke-width="2" stroke-linecap="round"/></svg></span>backup dock with open slots</div>
             <div class="row"><span style="width:26px;display:inline-flex;justify-content:center"><svg width="18" height="18" viewBox="0 0 30 30"><path d="M9 27V4" stroke="#1d2433" stroke-width="2.5"/><path d="M10 4h14l-3.5 5 3.5 5H10z" fill="#dc2626"/></svg></span>destination</div>
@@ -898,17 +898,17 @@
             }
             // Map pins as inline SVG.
             // side: where a permanent label sits ("right" or "left"); none for hover-only.
-            function pin(latlng, svg, size, label, side) {
+            // tip: anchor at the bottom (a map pin) rather than the center.
+            function pin(latlng, svg, size, label, side, tip) {
                 const dx = side === "left" ? -size / 2 : size / 2;
+                const h = tip ? Math.round(size * 4 / 3) : size;
                 return L.marker(latlng, {
-                    icon: L.divIcon({ className: "map-pin", iconSize: [size, size], iconAnchor: [size / 2, size / 2], html: svg }),
-                }).bindTooltip(label, side ? { permanent: true, direction: side, offset: [dx, 0], className: "pin-label" } : {});
+                    icon: L.divIcon({ className: "map-pin", iconSize: [size, h], iconAnchor: tip ? [size / 2, h] : [size / 2, size / 2], html: svg }),
+                }).bindTooltip(label, side ? { permanent: true, direction: side, offset: [dx, tip ? -h / 2 : 0], className: "pin-label" } : {});
             }
             const short = (name) => name.split(",")[0];
             const ICONS = {
-                stop: '<svg width="26" height="26" viewBox="0 0 26 26"><circle cx="13" cy="13" r="12" fill="#7a4a1e" stroke="#fff" stroke-width="2"/>' +
-                    '<path d="M7.5 10h9v4.5a4.5 4.5 0 0 1-9 0z" fill="#fff"/><path d="M16.5 11.2h1.3a1.8 1.8 0 0 1 0 3.6h-1.6" fill="none" stroke="#fff" stroke-width="1.4"/>' +
-                    '<path d="M10 6.5q1 1 0 2M13 6.5q1 1 0 2" fill="none" stroke="#fff" stroke-width="1.1"/></svg>',
+                stop: '<svg width="24" height="32" viewBox="0 0 24 32"><path d="M12 31C12 31 2 18.5 2 11.5a10 10 0 0 1 20 0C22 18.5 12 31 12 31z" fill="#344054" stroke="#fff" stroke-width="2"/><circle cx="12" cy="11.5" r="3.8" fill="#fff"/></svg>',
                 flag: '<svg width="30" height="30" viewBox="0 0 30 30"><path d="M9 27V4" stroke="#1d2433" stroke-width="2.5" stroke-linecap="round"/>' +
                     '<path d="M10 4h14l-3.5 5 3.5 5H10z" fill="#dc2626" stroke="#1d2433" stroke-width="1.2"/></svg>',
                 dockEnd: '<svg width="24" height="24" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#0066cc" stroke="#fff" stroke-width="2"/>' +
@@ -974,8 +974,8 @@
                 const loop = Math.abs(start.lat - end.lat) < 1e-5 && Math.abs(start.lng - end.lng) < 1e-5;
                 L.circleMarker([start.lat, start.lng], { radius: 7, color: "#fff", weight: 2, fillColor: "#1d2433", fillOpacity: 1 })
                     .bindTooltip(loop ? "Start / finish" : "Start: " + start.name).addTo(routeLayer);
-                // Stops along the way (a coffee, a waypoint), labeled on the map.
-                for (const s of stops.slice(1, -1)) pin([s.lat, s.lng], ICONS.stop, 26, short(s.name), "right").addTo(routeLayer);
+                // Stops the rider asked for (a coffee), labeled; steering waypoints aren't pinned.
+                for (const s of stops.slice(1, -1).filter((s) => s.kind === "stop")) pin([s.lat, s.lng], ICONS.stop, 24, short(s.name), "right", true).addTo(routeLayer);
                 if (!loop) pin([end.lat, end.lng], ICONS.flag, 30, short(end.name), "left").addTo(routeLayer);
                 routeLayer.addTo(map);
                 map.fitBounds(routeLayer.getBounds(), { padding: [30, 30] });

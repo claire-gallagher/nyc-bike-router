@@ -130,7 +130,9 @@ def test_find_place_reports_the_detour_for_a_stop(monkeypatch):
 
 def test_a_stop_passed_back_as_coordinates_keeps_its_name():
     use_as = places.remember_name(40.75222, -74.001701, "Think Coffee, New York, NY, USA")
-    assert places.resolve(use_as)["name"] == "Think Coffee"
+    assert places.resolve(use_as)["name"] == "Think Coffee" and "kind" not in places.resolve(use_as)
+    stop = places.remember_name(40.76018, -73.99113, "Gregorys Coffee, New York, NY, USA", stop=True)
+    assert places.resolve(stop) == {"name": "Gregorys Coffee", "lat": 40.76018, "lng": -73.99113, "kind": "stop"}
 
 
 def test_an_intersection_is_not_searched_as_a_stop(monkeypatch):

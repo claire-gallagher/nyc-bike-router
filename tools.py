@@ -392,7 +392,7 @@ def find_place(query: str, on_the_way_from: str = "", on_the_way_to: str = "") -
         return _error(f"Nothing found for '{query}' in New York City. Try the official name, a street address with borough, or an intersection.")
     return json.dumps({"candidates": [
         {"name": c["name"], "type": c["type"], "source": c["source"],
-         "use_as": places.remember_name(c["lat"], c["lng"], c["name"]),
+         "use_as": places.remember_name(c["lat"], c["lng"], c["name"], stop=on_the_way),
          **({"detour_m": c["detour_m"]} if "detour_m" in c else {}),
          **({"note": c["note"]} if c.get("note") else {})}
         for c in found
