@@ -18,13 +18,13 @@ Alongside these values, the user can also enter wildcard text about anything els
 The responses to this survey are then mapped to a preference profile. The wildcard text is routed to the model and returns structured output via the class `ProfileTweaks` in `rider_profile.py`
 
 The Planner reads 
-- the start and end of the route and maps to coordinates. This mimics the architecture from my first project: Pelias is good at returning coordinates for landmarks and points of interest, where Geoclient is NYC's geocoder for street adresses and intersections. The best match of the two is kept in `places.py` and then Valhalla for routing and directions. Stops are passed to Valhalla as waypoints.
-- Citi Bike GBPS for the nearest dock with bikes avalable within a 500m walking buffer
+- the start and end of the route and maps to coordinates. This mimics the architecture from my first project: Geoclient (NYC's geocoder for street adresses and intersections) is tried first, and falls back to Pelias (Stadia Maps' geocoder). The locations are then passed to Valhalla for routing and directions.
+- Citi Bike GBPS for the closest dock to destination with spaces avalable
 - USGS 10m DEM, bridge elevation artifacts smoothed with LiDAR data
-- NYC DOT bike lane network with directions, OSM backup
+- NYC DOT bike lane network with directions
 - parks and trees data (see `scenery.py`) 
 
-The planning agent proposes routes, while a critic agent scores each route against the user's preference profile to ensure that grade limits, detour ratio for waypoints, protected bike path percentage, etc. are all enforced. 'CriticVerdict` is passed back to the planner with a max of 3 rounds. 
+The planning agent proposes routes, while a critic agent scores each route against the user's preference profile to ensure that the returned route has the proper bike lane share, open dock, scenery, etc. 'CriticVerdict` is passed back to the planner with a max of 3 rounds. 
 
 The final routes are then displayed to the user for review, and they can select their favorite to export as a GPX for live navigation cues.
 
@@ -48,7 +48,7 @@ For example, test the percent overlap in route segments for a given selection of
 
 
 ### 4: Token cost
-The cost is split roughly 70/30 planning/critic agent. When checked 12-9-26, `gemini-flash-3.5` costs $1.50/million input tokens + $9.00/million output tokens. The average run costs ~16k input tokens and ~4.5k output tokens (including reasoning, see `evals\results\report.md`), which equates to ~$0.05 per task. This could be reduced by getting rid of the planner/critic loop architecture, but this iteration is partly what provides a better route for the user. At this cost, it would likely be challenging to scale to a free app that gets heavy use. 
+The cost is split roughly 70/30 planning/critic agent. When checked 12-9-26, `gemini-3.5-flash` costs $1.50/million input tokens + $9.00/million output tokens. The average run costs ~16k input tokens and ~2.5k output tokens (including reasoning, see `evals\results\report.md`), which equates to ~$0.05 per task. This could be reduced by getting rid of the planner/critic loop architecture, but this iteration is partly what provides a better route for the user. At this cost, it would likely be challenging to scale to a free app that gets heavy use. 
 
 ### 5: Metrics
 If this tool was scaled up to many users, I would be curious about:
@@ -59,6 +59,9 @@ If this tool was scaled up to many users, I would be curious about:
 - Cost: how much does this tool cost to host and run in GCP for each route generated? Would you need to collect subscription fees to maintain it?
 
 ### 6: Risks
-Unlike the fine elevation filtering that was the motivation behind my rollerblading agent, there is a lot more existing competition for bike routing tools. I initially wanted to build up this tool for other cities. An agent can successfully retreive the correct city bike lane information and recreate this analysis in other areas, but not all datasets have a 1:1 analog. I also am less familiar currently with cycling in other cities than I am in NYC, so I am less able to intuitively judge the results. Because of these accuracy concerns, I decided to focus on NYC specifically.
-
-Still though, there is a risk that this is tool falls inbetween uses-- it does not have the rich context that Google Maps does about their users, but instead relies on open source tools to geocode and provide stop recommendations along the route. The strength of this tool is in that it it combines multiple things in one place: strava suggests routes based on only cycling activity, which is skewed towards avid riders, not a cautious beginner. tools like komoot have a more built out UI with subscription features like the ability to inspect the route with street view, but have a limited route preference survey without the ability to add extra requests in plain language, and find custom errand waypoints for you. It also is unable to assess in live time where there are available citi bike docks at your location.
+- Relying on OSM
+    - routing with Valhalla depends on public OSM data. In NYC, this is very well maintained and aligns with DOT's bike lane data, but to expand this tool to other cities this would be a limitation. 
+    - stops depend on OSM place names, not a Google search with precise hours and ratings.
+- Data changes- construction, street closures, docks that fill up during your ride, etc. are not represented by this tool.
+- The agent design is not deterministic, and may return different stops or routes for the same request.
+- grade data has varying precision- this time I used LiDAR to correct for artifacts around bridges that are >300m, but the rest uses the 10m DEM that extends to all 5 boroughs
