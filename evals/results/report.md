@@ -1,7 +1,7 @@
 # NYC Bike Router: eval results
 
 ## Part A: this app vs plain routing and Google
-15 trips across the five boroughs, run 2026-12-10 14:01 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb stays over the limit for 100 m or more; shorter steep pitches do not fail a route.
+15 trips across the five boroughs, run 2026-12-10 14:41 UTC. Every route is scored by the same code (USGS 10 m elevation with LiDAR bridge decks, NYC DOT lanes, NYC Parks trees and parks). Climb limits come from the survey: new rider (hills 1, speed 2) = 3%, default (all 3s) and scenic explorer (hills 3, speed 1, scenery 5) = 7%. The scenic explorer is in no hurry, so the app may take a longer route through a park or along a greenway (a green detour). A long climb stays over the limit for 100 m or more; shorter steep pitches do not fail a route.
 
 ### Averages over trips
 | Rider | Route from | Trips | Meets climb limit | Long climbs (total) | Steepest climb % | Climbing m | Protected lane | No lane | Scenery 0-1 | Beside park or on greenway | Green detours | On Google's route | Miles |
@@ -232,17 +232,17 @@ The same sweeps, each route compared with Google's bicycle route for the trip. O
 | 5 | 6.97 | 31.0 | 3.01 | 20.6 | 48% | 0.55 | 31% | 60% |
 
 ## Part C: planner and critic agents
-6 tasks: five trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini, plus grader task 1 (notes, a coffee stop, Citi Bike). Accepted 5 of 6; sent back at least once on 3; mean 1.50 rounds and 41.2 s (max 66 s); final route meets the limit on 3, with unavoidable climbs disclosed on 3.
+6 tasks: five trips with the new-rider survey (3% climb limit), own bike, through the live planner/critic loop on Gemini, plus grader task 1 (notes, a coffee stop, Citi Bike). Accepted 5 of 6; sent back at least once on 3; mean 1.50 rounds and 59.7 s (max 144 s); final route meets the limit on 3, with unavoidable climbs disclosed on 3.
 
 ### Per trip
 | trip | seconds | rounds | sent_back | accepted | must_fix_first_round | reply_issues_last_round | unavoidable_disclosed | final_route_meets_limit | tool_calls | error |
 |---|---|---|---|---|---|---|---|---|---|---|
-| t01 | 56 | 2 | yes | yes | 2 | 0 | yes | no | 5 | - |
-| t02 | 66 | 2 | yes | yes | 5 | 0 | yes | no | 4 | - |
-| t03 | 22 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
-| t04 | 54 | 2 | yes | no | 1 | 1 | yes | no | 5 | - |
-| t10 | 21 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
-| task 1 | 28 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
+| t01 | 54 | 2 | yes | yes | 2 | 0 | yes | no | 5 | - |
+| t02 | 83 | 2 | yes | yes | 8 | 1 | yes | no | 4 | - |
+| t03 | 20 | 1 | no | yes | 0 | 0 | no | yes | 1 | - |
+| t04 | 144 | 2 | yes | no | 1 | 1 | yes | no | 7 | - |
+| t10 | 34 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
+| task 1 | 23 | 1 | no | yes | 0 | 0 | no | yes | 2 | - |
 
 ### Tokens per task
 Model tokens per task (one rider message, planner and critic rounds included; task 1 also reads the survey notes), counted from the Agents SDK's usage on each run. Thinking tokens are part of output (Google bills them as output). Cached input is part of input. A round cut off by the time budget isn't counted, so these are lower bounds when that happens. Cost = input x input price + output x output price, at the model's Vertex AI rates.
@@ -250,21 +250,21 @@ Model tokens per task (one rider message, planner and critic rounds included; ta
 ### Tokens
 |  | calls | input | cached_input | output | thinking |
 |---|---|---|---|---|---|
-| mean per task | 6.33 | 21577.7 | 1068.8 | 2669 | 1920.3 |
-| max per task | 9 | 36765 | 6413 | 4631 | 3509 |
-| Critic (mean) | 1.50 | 3879.3 | 0 | 618.5 | 548 |
-| Planner (mean) | 4.67 | 17550.5 | 1068.8 | 1959.5 | 1302.2 |
-| Profile reader (mean) | 0.17 | 147.8 | 0 | 91 | 70.2 |
+| mean per task | 6.67 | 22687.2 | 0 | 2694.2 | 1894.7 |
+| max per task | 11 | 36683 | 0 | 4545 | 3167 |
+| Critic (mean) | 1.50 | 3806.8 | 0 | 663.5 | 529.3 |
+| Planner (mean) | 5 | 18732.5 | 0 | 1915.8 | 1272.8 |
+| Profile reader (mean) | 0.17 | 147.8 | 0 | 114.8 | 92.5 |
 
 ### Tokens by trip
 | Trip | Rounds | Model calls | Input | Output | Thinking |
 |---|---|---|---|---|---|
-| t01 | 2 | 9 | 33996 | 4087 | 3023 |
-| t02 | 2 | 8 | 36765 | 4631 | 3509 |
-| t03 | 1 | 3 | 7211 | 1344 | 1037 |
-| t04 | 2 | 9 | 27855 | 2479 | 1538 |
-| t10 | 1 | 4 | 12163 | 1178 | 751 |
-| task 1 | 1 | 5 | 11476 | 2295 | 1664 |
+| t01 | 2 | 9 | 32646 | 2407 | 1414 |
+| t02 | 2 | 8 | 35633 | 4545 | 3167 |
+| t03 | 1 | 3 | 7136 | 875 | 577 |
+| t04 | 2 | 11 | 36683 | 3795 | 2654 |
+| t10 | 1 | 4 | 12587 | 2243 | 1850 |
+| task 1 | 1 | 5 | 11438 | 2300 | 1706 |
 
 ## Part D: bridge elevation, 10 m model vs LiDAR
 Every trip whose route (default survey, own bike) crosses a bridge, scored three ways: the 10 m bare-earth model alone (it follows the water or ground under a bridge), a straight ramp across each bridge (what a city without LiDAR gets), and LiDAR deck heights (what the app uses). The route is the same in all three, so differences come from the bridges alone. LiDAR is used for bridge decks only, so hills on streets can't be compared this way. Possible artifacts are climbs the app flags as likely elevation errors rather than real hills.

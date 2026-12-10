@@ -1,7 +1,7 @@
 {
  "meta": {
   "trips": 15,
-  "run_at": "2026-12-10 14:01 UTC"
+  "run_at": "2026-12-10 14:41 UTC"
  },
  "A": {
   "rows": [
@@ -11239,7 +11239,7 @@
   "rows": [
    {
     "trip": "t01",
-    "seconds": 56,
+    "seconds": 54,
     "rounds": 2,
     "sent_back": true,
     "accepted": true,
@@ -11248,66 +11248,66 @@
     "unavoidable_disclosed": true,
     "final_route_meets_limit": false,
     "tool_calls": 5,
-    "reply_words": 191,
+    "reply_words": 163,
     "tokens": {
      "Planner": {
       "calls": 7,
-      "input": 29067,
+      "input": 27844,
       "cached_input": 0,
-      "output": 3369,
-      "thinking": 2501
+      "output": 2232,
+      "thinking": 1414
      },
      "Critic": {
       "calls": 2,
-      "input": 4929,
+      "input": 4802,
       "cached_input": 0,
-      "output": 718,
-      "thinking": 522
+      "output": 175,
+      "thinking": 0
      }
     },
     "calls": 9,
-    "input": 33996,
+    "input": 32646,
     "cached_input": 0,
-    "output": 4087,
-    "thinking": 3023
+    "output": 2407,
+    "thinking": 1414
    },
    {
     "trip": "t02",
-    "seconds": 66,
+    "seconds": 83,
     "rounds": 2,
     "sent_back": true,
     "accepted": true,
-    "must_fix_first_round": 5,
-    "reply_issues_last_round": 0,
+    "must_fix_first_round": 8,
+    "reply_issues_last_round": 1,
     "unavoidable_disclosed": true,
     "final_route_meets_limit": false,
     "tool_calls": 4,
-    "reply_words": 256,
+    "reply_words": 225,
     "tokens": {
      "Planner": {
       "calls": 6,
-      "input": 29006,
-      "cached_input": 6413,
-      "output": 2936,
-      "thinking": 1848
+      "input": 27968,
+      "cached_input": 0,
+      "output": 2621,
+      "thinking": 1637
      },
      "Critic": {
       "calls": 2,
-      "input": 7759,
+      "input": 7665,
       "cached_input": 0,
-      "output": 1695,
-      "thinking": 1661
+      "output": 1924,
+      "thinking": 1530
      }
     },
     "calls": 8,
-    "input": 36765,
-    "cached_input": 6413,
-    "output": 4631,
-    "thinking": 3509
+    "input": 35633,
+    "cached_input": 0,
+    "output": 4545,
+    "thinking": 3167
    },
    {
     "trip": "t03",
-    "seconds": 22,
+    "seconds": 20,
     "rounds": 1,
     "sent_back": false,
     "accepted": true,
@@ -11316,32 +11316,32 @@
     "unavoidable_disclosed": false,
     "final_route_meets_limit": true,
     "tool_calls": 1,
-    "reply_words": 131,
+    "reply_words": 136,
     "tokens": {
      "Planner": {
       "calls": 2,
-      "input": 5335,
+      "input": 5475,
       "cached_input": 0,
-      "output": 851,
-      "thinking": 561
+      "output": 858,
+      "thinking": 577
      },
      "Critic": {
       "calls": 1,
-      "input": 1876,
+      "input": 1661,
       "cached_input": 0,
-      "output": 493,
-      "thinking": 476
+      "output": 17,
+      "thinking": 0
      }
     },
     "calls": 3,
-    "input": 7211,
+    "input": 7136,
     "cached_input": 0,
-    "output": 1344,
-    "thinking": 1037
+    "output": 875,
+    "thinking": 577
    },
    {
     "trip": "t04",
-    "seconds": 54,
+    "seconds": 144,
     "rounds": 2,
     "sent_back": true,
     "accepted": false,
@@ -11349,33 +11349,33 @@
     "reply_issues_last_round": 1,
     "unavoidable_disclosed": true,
     "final_route_meets_limit": false,
-    "tool_calls": 5,
-    "reply_words": 186,
+    "tool_calls": 7,
+    "reply_words": 211,
     "tokens": {
      "Planner": {
-      "calls": 7,
-      "input": 24117,
+      "calls": 9,
+      "input": 32846,
       "cached_input": 0,
-      "output": 1928,
-      "thinking": 1129
+      "output": 2394,
+      "thinking": 1438
      },
      "Critic": {
       "calls": 2,
-      "input": 3738,
+      "input": 3837,
       "cached_input": 0,
-      "output": 551,
-      "thinking": 409
+      "output": 1401,
+      "thinking": 1216
      }
     },
-    "calls": 9,
-    "input": 27855,
+    "calls": 11,
+    "input": 36683,
     "cached_input": 0,
-    "output": 2479,
-    "thinking": 1538
+    "output": 3795,
+    "thinking": 2654
    },
    {
     "trip": "t10",
-    "seconds": 21,
+    "seconds": 34,
     "rounds": 1,
     "sent_back": false,
     "accepted": true,
@@ -11384,32 +11384,32 @@
     "unavoidable_disclosed": false,
     "final_route_meets_limit": true,
     "tool_calls": 2,
-    "reply_words": 169,
+    "reply_words": 154,
     "tokens": {
      "Planner": {
       "calls": 3,
-      "input": 9278,
+      "input": 9733,
       "cached_input": 0,
-      "output": 1161,
-      "thinking": 751
+      "output": 2226,
+      "thinking": 1850
      },
      "Critic": {
       "calls": 1,
-      "input": 2885,
+      "input": 2854,
       "cached_input": 0,
       "output": 17,
       "thinking": 0
      }
     },
     "calls": 4,
-    "input": 12163,
+    "input": 12587,
     "cached_input": 0,
-    "output": 1178,
-    "thinking": 751
+    "output": 2243,
+    "thinking": 1850
    },
    {
     "trip": "task 1",
-    "seconds": 28,
+    "seconds": 23,
     "rounds": 1,
     "sent_back": false,
     "accepted": true,
@@ -11418,35 +11418,35 @@
     "unavoidable_disclosed": false,
     "final_route_meets_limit": true,
     "tool_calls": 2,
-    "reply_words": 198,
+    "reply_words": 172,
     "tokens": {
      "Profile reader": {
       "calls": 1,
       "input": 887,
       "cached_input": 0,
-      "output": 546,
-      "thinking": 421
+      "output": 689,
+      "thinking": 555
      },
      "Planner": {
       "calls": 3,
-      "input": 8500,
+      "input": 8529,
       "cached_input": 0,
-      "output": 1512,
-      "thinking": 1023
+      "output": 1164,
+      "thinking": 721
      },
      "Critic": {
       "calls": 1,
-      "input": 2089,
+      "input": 2022,
       "cached_input": 0,
-      "output": 237,
-      "thinking": 220
+      "output": 447,
+      "thinking": 430
      }
     },
     "calls": 5,
-    "input": 11476,
+    "input": 11438,
     "cached_input": 0,
-    "output": 2295,
-    "thinking": 1664
+    "output": 2300,
+    "thinking": 1706
    }
   ],
   "summary": {
@@ -11456,46 +11456,46 @@
    "accepted": 5,
    "sent_back": 3,
    "mean_rounds": 1.5,
-   "mean_seconds": 41.166666666666664,
-   "max_seconds": 66,
+   "mean_seconds": 59.666666666666664,
+   "max_seconds": 144,
    "final_meets_limit": 3,
    "unavoidable_disclosed": 3,
    "tokens": {
     "mean": {
-     "calls": 6.333333333333333,
-     "input": 21577.666666666668,
-     "cached_input": 1068.8333333333333,
-     "output": 2669,
-     "thinking": 1920.3333333333333
+     "calls": 6.666666666666667,
+     "input": 22687.166666666668,
+     "cached_input": 0,
+     "output": 2694.1666666666665,
+     "thinking": 1894.6666666666667
     },
     "max": {
-     "calls": 9,
-     "input": 36765,
-     "cached_input": 6413,
-     "output": 4631,
-     "thinking": 3509
+     "calls": 11,
+     "input": 36683,
+     "cached_input": 0,
+     "output": 4545,
+     "thinking": 3167
     },
     "by_agent": {
      "Critic": {
       "calls": 1.5,
-      "input": 3879.3333333333335,
+      "input": 3806.8333333333335,
       "cached_input": 0,
-      "output": 618.5,
-      "thinking": 548
+      "output": 663.5,
+      "thinking": 529.3333333333334
      },
      "Planner": {
-      "calls": 4.666666666666667,
-      "input": 17550.5,
-      "cached_input": 1068.8333333333333,
-      "output": 1959.5,
-      "thinking": 1302.1666666666667
+      "calls": 5,
+      "input": 18732.5,
+      "cached_input": 0,
+      "output": 1915.8333333333333,
+      "thinking": 1272.8333333333333
      },
      "Profile reader": {
       "calls": 0.16666666666666666,
       "input": 147.83333333333334,
       "cached_input": 0,
-      "output": 91,
-      "thinking": 70.16666666666667
+      "output": 114.83333333333333,
+      "thinking": 92.5
      }
     }
    }
