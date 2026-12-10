@@ -18,9 +18,18 @@ OVERLAP_M = 20  # a point of one route is "on" another when it is within this di
 
 
 def climb_m(a: grade.RouteAnalysis) -> float:
-    """Total ascent in meters, summed over CLIMB_STEP_PTS-point steps. Gaps in elevation are skipped."""
-    z = a.elevations[::CLIMB_STEP_PTS]
-    return round(sum(max(0.0, b - a_) for a_, b in zip(z, z[1:]) if a_ is not None and b is not None), 1)
+    """Total ascent in meters, summed over CLIMB_STEP_PTS-point steps. Gaps in elevation are skipped,
+    and so are steps touching a possible artifact (steeper than grade.ARTIFACT_PCT: an overpass or
+    bridge reading, not a hill a rider climbs)."""
+    spikes = [(s.start_m, s.end_m) for s in grade.find_stretches(a, grade.ARTIFACT_PCT) if s.possible_artifact]
+    idx = range(0, len(a.elevations), CLIMB_STEP_PTS)
+    total = 0.0
+    for i, j in zip(idx, idx[1:]):
+        z0, z1 = a.elevations[i], a.elevations[j]
+        if z0 is None or z1 is None or any(lo <= a.dist_m[j] and a.dist_m[i] <= hi for lo, hi in spikes):
+            continue
+        total += max(0.0, z1 - z0)
+    return round(total, 1)
 
 
 def score_analysis(a: grade.RouteAnalysis, limit: float, lanes=None) -> dict:

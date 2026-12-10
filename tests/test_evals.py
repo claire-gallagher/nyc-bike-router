@@ -36,6 +36,13 @@ def test_a_long_climb_fails_a_low_limit_but_not_a_high_one(fakes):
     assert low["climb_m"] == pytest.approx(9, abs=1)
 
 
+def test_an_overpass_spike_adds_no_climbing(fakes):
+    # 20 m up at 30% and back down: an overpass in the elevation data, not 6 m of climbing.
+    fakes["segments"] = [(200, 0), (20, 30), (20, -30), (200, 0)]
+    m = score.score_steps(fake_route(fakes["segments"])["steps"], limit=7)
+    assert m["climb_m"] < 1 and m["meets_limit"]
+
+
 def test_google_response_becomes_steps():
     line = [(40.80, -73.96), (40.81, -73.96), (40.81, -73.95)]
     data = {"routes": [{"distanceMeters": 1900, "duration": "480s", "legs": [{"steps": [
