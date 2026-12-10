@@ -58,6 +58,12 @@ MATCH_M = 10  # how far a route point may be from a bridge segment and still be 
 MAX_ANGLE_DEG = 30  # a bridge segment at a sharper angle than this is crossed over or under, not ridden
 FILL_GAP_PTS = 4  # join bridge runs separated by this many unmatched points (20 m at 5 m spacing)
 MIN_SPAN_PTS = 3  # drop bridge runs shorter than this many steps (15 m at 5 m spacing)
+# A bridge spans a dip (a river, a rail cut). The 10 m bare-earth model smears that dip past the
+# bridge's mapped ends, so a deck anchored there starts down in the dip and can climb or fall when the
+# street is level (W 55th St over the West Side rail cut showed a false 7% climb). Each end is moved
+# out to the dip's rim: while the ground keeps rising away from the bridge, up to this many points
+# (50 m at 5 m spacing). An approach that climbs up to a bridge falls away from it, so it stays.
+RIM_REACH_PTS = 10
 
 
 class Bridges:
@@ -286,9 +292,22 @@ def _mean_by_stretch(ks: list[int], zs: list[float]) -> list[float]:
     return out
 
 
+def _rim(out: list[float | None], mask: list[bool], k: int, step: int) -> int:
+    """From k, just off a bridge, walk outward (step -1 or +1) while the ground keeps rising."""
+    for _ in range(RIM_REACH_PTS):
+        nxt = k + step
+        if not 0 <= nxt < len(out) or mask[nxt] or out[k] is None or out[nxt] is None or out[nxt] <= out[k]:
+            break
+        k = nxt
+    return k
+
+
 def smooth_bridges(elevations: list[float | None], mask: list[bool],
                    deck: list[float | None] | None = None) -> list[float | None]:
     """Rebuild each run of bridge points from the ground at its ends and the deck heights between.
+
+    The ends are taken at the rim of the dip the bridge spans (see RIM_REACH_PTS), and the smeared
+    ground between rim and bridge is rebuilt with the deck.
 
     deck: LiDAR deck height per point (None where unknown); without it every bridge is a straight
     ramp between its ends. Points before the first known height or after the last (a run touching
@@ -310,15 +329,21 @@ def smooth_bridges(elevations: list[float | None], mask: list[bool],
         known_k, known_z = drop_off_trend(on_deck, [deck[k] for k in on_deck])
         known_k, known_z = drop_stray_levels(known_k, _rolling_median(known_z, DECK_MEDIAN_PTS))
         known_z = _mean_by_stretch(known_k, known_z)
+        lo, hi = i, j
         if i - 1 >= 0 and out[i - 1] is not None:
-            known_k.insert(0, i - 1)
-            known_z.insert(0, out[i - 1])
+            r = _rim(out, mask, i - 1, -1)
+            known_k.insert(0, r)
+            known_z.insert(0, out[r])
+            lo = r + 1
         if j + 1 < n and out[j + 1] is not None:
-            known_k.append(j + 1)
-            known_z.append(out[j + 1])
-        for k in range(i, j + 1):
+            r = _rim(out, mask, j + 1, +1)
+            known_k.append(r)
+            known_z.append(out[r])
+            hi = r - 1
+        for k in range(lo, hi + 1):
             if len(known_k) < 2 or k < known_k[0] or k > known_k[-1]:
-                out[k] = None
+                if i <= k <= j:  # bridge with nothing to rebuild it from; ground off the bridge stays
+                    out[k] = None
             else:
                 out[k] = float(np.interp(k, known_k, known_z))
         i = j + 1

@@ -254,3 +254,27 @@ def test_a_steady_ramp_keeps_every_reading():
     ks = list(range(30))
     zs = [10 + 0.3 * k for k in ks]  # 6%
     assert bridges.drop_off_trend(ks, zs) == (ks, zs)
+
+
+def test_ramp_starts_at_the_rim_of_a_smeared_dip(br):
+    # A street running gently downhill over a rail cut. The 10 m model smears the cut 40 m past the
+    # bridge's mapped ends (90-410 m), so a ramp anchored at those ends would start in the dip and
+    # climb out of it. Anchored at the rim, the deck keeps going downhill like the street.
+    pts = north_route()
+
+    def ground(d):
+        depth = 5 * min(max(0, d - 50), max(0, 450 - d), 40) / 40
+        return 10 - 0.01 * d - depth
+
+    raw = [ground(i * 5) for i in range(len(pts))]
+    out = bridges.smooth_bridges(raw, bridges.bridge_mask(pts, br), [None] * len(pts))
+    assert all(b <= a + 1e-9 for a, b in zip(out, out[1:]))  # never climbs
+    assert min(out) > 10 - 0.01 * 5 * len(pts) - 0.5  # and no dip left
+
+
+def test_an_approach_climbing_to_a_bridge_is_kept(br):
+    # Ground rising toward the bridge (an embankment) falls away from it: the rim rule leaves it alone.
+    pts = north_route()
+    raw = [min(i * 5, 90) / 10 if i * 5 < 90 else 9.0 if i * 5 > 410 else 0.0 for i in range(len(pts))]
+    out = bridges.smooth_bridges(raw, bridges.bridge_mask(pts, br), [None] * len(pts))
+    assert out[:17] == raw[:17]
