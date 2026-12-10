@@ -1148,6 +1148,7 @@
                     approveBtn.disabled = true;
                     try {
                         const res = await fetch("/routes/" + routeId + "/approve", { method: "POST" });
+                        if (res.status === 401) throw new Error(SIGNIN_EXPIRED);
                         if (!res.ok) throw new Error("HTTP " + res.status);
                         unlock(await res.json());
                     } catch (err) {
@@ -1377,6 +1378,8 @@
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify({ message: text, session_id: sessionId, profile: currentProfile, trip: currentTrip }),
                     });
+                    if (res.status === 401) throw new Error(SIGNIN_EXPIRED);
+                    if (!res.ok) throw new Error("HTTP " + res.status);
                     for await (const event of streamEvents(res)) {
                         if (event.type === "tool_start") panel.start(event);
                         else if (event.type === "tool_end") panel.end(event);
@@ -1494,6 +1497,36 @@
                 input.addEventListener("input", () => (document.getElementById("v-" + k).textContent = input.value));
             });
 
+            // The app sits behind Google sign-in (IAP). When that sign-in expires, IAP answers the
+            // page's requests with 401 instead of redirecting; reloading the page signs in again.
+            const SIGNIN_EXPIRED = "your sign-in expired: reload the page (Ctrl+R)";
+            const KEPT = "survey-kept";
+
+            function keepSurveyAndReload() {
+                const last = Number(sessionStorage.getItem(KEPT + "-at") || 0);
+                if (Date.now() - last < 60000) return false; // just reloaded and still refused: don't loop
+                sessionStorage.setItem(KEPT, JSON.stringify({
+                    ...answers, origin: val("q-origin"), destination: val("q-destination"), notes: val("q-notes"),
+                    elevation: val("q-elevation"), speed: val("q-speed"), scenery: val("q-scenery"),
+                }));
+                sessionStorage.setItem(KEPT + "-at", String(Date.now()));
+                location.reload();
+                return true;
+            }
+
+            function restoreKeptSurvey() {
+                const kept = JSON.parse(sessionStorage.getItem(KEPT) || "null");
+                sessionStorage.removeItem(KEPT);
+                if (!kept) return;
+                ["origin", "destination", "notes", "elevation", "speed", "scenery"].forEach((k) => (document.getElementById("q-" + k).value = kept[k]));
+                ["elevation", "speed", "scenery"].forEach((k) => (document.getElementById("v-" + k).textContent = kept[k]));
+                answers.use_bike_share = kept.use_bike_share;
+                document.querySelectorAll(".choice").forEach((c) => c.classList.toggle("selected", (c.dataset.bike === "citibike") === kept.use_bike_share));
+                showStep(STEPS);
+                surveyError.textContent = "You're signed in again and your answers are kept. Press Plan my ride.";
+                surveyError.hidden = false;
+            }
+
             // "New" starts from a blank survey: no trip, sliders back at 3, Citi Bike, no notes.
             function resetSurvey() {
                 ["q-origin", "q-destination", "q-notes"].forEach((id) => (document.getElementById(id).value = ""));
@@ -1525,6 +1558,10 @@
                         headers: { "Content-Type": "application/json" },
                         body: JSON.stringify(body),
                     });
+                    if (res.status === 401) {
+                        if (keepSurveyAndReload()) return;
+                        throw new Error(SIGNIN_EXPIRED);
+                    }
                     if (!res.ok) throw new Error("HTTP " + res.status);
                     result = await res.json();
                 } catch (e) {
@@ -1559,6 +1596,7 @@
 
             document.getElementById("edit-btn").addEventListener("click", () => showStep(1));
             showStep(0);
+            restoreKeptSurvey(); // after an expired sign-in forced a reload
         </script>
     </body>
 </html>
